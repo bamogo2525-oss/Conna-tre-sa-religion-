@@ -1,0 +1,6 @@
+{
+  "name": "Sentiers",
+  "description": "Plateforme vidéo spirituelle et interreligieuse pour découvrir, partager et s'inspirer.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

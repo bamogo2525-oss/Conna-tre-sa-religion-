@@ -1,0 +1,12 @@
+<resources>
+    <string name="app_name">Sentiers</string>
+    <string name="app_tagline">Suivez votre chemin intérieur</string>
+    <string name="login_welcome">Bienvenue sur Sentiers</string>
+    <string name="login_subtitle">La plateforme des sagesses universelles</string>
+    <string name="ai_guide">Guide IA</string>
+    <string name="studio_creator">Studio Créateur</string>
+    <string name="dialogue_inter">Dialogue Interreligieux</string>
+    <!-- Placeholder pour le Web Client ID de Google Sign-In. 
+         À remplacer par la valeur réelle depuis la console Firebase si nécessaire. -->
+    <string name="default_web_client_id">234005793561-placeholder.apps.googleusercontent.com</string>
+</resources>

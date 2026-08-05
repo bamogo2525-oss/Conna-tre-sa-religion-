@@ -1,0 +1,673 @@
+package com.example.ui
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.data.SentiersRepository
+import com.example.data.model.Tradition
+import com.example.data.model.Video
+import com.example.data.model.Post
+import com.example.data.model.Group
+import com.example.data.model.User
+import com.example.data.model.SavedFilter
+import com.example.data.model.ScheduledLive
+import com.example.data.model.VideoCollection
+import com.example.data.model.WatchHistory
+import com.example.data.model.OfflineVideo
+import com.example.data.model.FavoriteVideo
+import com.example.data.model.Comment
+import com.example.ui.filter.FilterState
+import com.example.ui.filter.toSavedFilter
+import com.example.service.TranscriptionService
+import com.example.service.ModerationService
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flatMapLatest
+
+class MainViewModel(private val repository: SentiersRepository) : ViewModel() {
+
+    private val _selectedReligion = MutableStateFlow<String?>(null)
+    val selectedReligion = _selectedReligion.asStateFlow()
+
+    private val _themeMode = MutableStateFlow<com.example.ui.theme.ThemeMode>(com.example.ui.theme.ThemeMode.SYSTEM)
+    val themeMode = _themeMode.asStateFlow()
+
+    fun setThemeMode(mode: com.example.ui.theme.ThemeMode) {
+        viewModelScope.launch {
+            _themeMode.value = mode
+            repository.savePreference("theme_mode", mode.name)
+        }
+    }
+
+    val traditions: StateFlow<List<Tradition>> = repository.allTraditions
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    val latestVideos: StateFlow<List<Video>> = _selectedReligion.flatMapLatest { religion ->
+        if (religion == null) {
+            repository.latestVideos
+        } else {
+            repository.getFilteredVideos(religion)
+        }
+    }.flatMapLatest { list ->
+        kotlinx.coroutines.flow.flowOf(list.filter { !it.isBlocked })
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val shorts: StateFlow<List<Video>> = repository.shorts
+        .flatMapLatest { list ->
+            kotlinx.coroutines.flow.flowOf(list.filter { !it.isBlocked })
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val posts: StateFlow<List<Post>> = repository.allPosts
+        .flatMapLatest { list ->
+            kotlinx.coroutines.flow.flowOf(list.filter { !it.isBlocked })
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val groups: StateFlow<List<Group>> = repository.allGroups
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val allCollections: StateFlow<List<VideoCollection>> = repository.allCollections
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val recentFilters: StateFlow<List<SavedFilter>> = repository.recentFilters
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val watchHistory: StateFlow<List<WatchHistory>> = repository.watchHistory
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    fun saveWatchProgress(videoId: String, currentPositionMs: Long, totalDurationMs: Long) {
+        viewModelScope.launch {
+            repository.insertWatchHistory(
+                WatchHistory(
+                    videoId = videoId,
+                    lastPositionMs = currentPositionMs,
+                    totalDurationMs = totalDurationMs,
+                    timestamp = System.currentTimeMillis()
+                )
+            )
+        }
+    }
+
+    fun clearWatchHistory() {
+        viewModelScope.launch {
+            repository.clearWatchHistory()
+        }
+    }
+
+    fun deleteWatchHistoryEntry(videoId: String) {
+        viewModelScope.launch {
+            repository.deleteWatchHistory(videoId)
+        }
+    }
+
+    val allOfflineVideos: StateFlow<List<OfflineVideo>> = repository.allOfflineVideos
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val favoriteVideos: StateFlow<List<FavoriteVideo>> = repository.allFavoriteVideos
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    private val _journalEntries = MutableStateFlow<List<SpiritualJournalEntry>>(
+        listOf(
+            SpiritualJournalEntry(
+                title = "Méditation sur la Paix Intérieure",
+                content = "Aujourd'hui, j'ai médité sur le silence et l'apaisement de l'esprit. La respiration consciente apporte une grande clarté.",
+                tradition = "Bouddhisme"
+            ),
+            SpiritualJournalEntry(
+                title = "Gratitude du Matin",
+                content = "Reconnaissant pour les enseignements partagés et la bienveillance de la communauté interreligieuse.",
+                tradition = "Interreligieux"
+            )
+        )
+    )
+    val journalEntries: StateFlow<List<SpiritualJournalEntry>> = _journalEntries.asStateFlow()
+
+    fun addJournalEntry(title: String, content: String, tradition: String) {
+        val entry = SpiritualJournalEntry(title = title, content = content, tradition = tradition)
+        _journalEntries.value = listOf(entry) + _journalEntries.value
+    }
+
+    fun deleteJournalEntry(id: String) {
+        _journalEntries.value = _journalEntries.value.filter { it.id != id }
+    }
+
+    fun toggleFavoriteVideo(videoId: String) {
+        viewModelScope.launch {
+            val isFav = favoriteVideos.value.any { it.videoId == videoId }
+            if (isFav) {
+                repository.deleteFavoriteVideo(videoId)
+            } else {
+                repository.insertFavoriteVideo(FavoriteVideo(videoId))
+            }
+        }
+    }
+
+    fun downloadVideo(video: Video) {
+        viewModelScope.launch {
+            val existing = repository.getOfflineVideo(video.id)
+            if (existing != null && (existing.status == "downloaded" || existing.status == "downloading")) {
+                return@launch
+            }
+
+            val mockSize = (10..50).random().toLong() * 1024 * 1024 // 10 to 50 MB
+            val offlineVideo = OfflineVideo(
+                videoId = video.id,
+                title = video.title,
+                author = video.author,
+                duration = video.duration,
+                thumbnail = video.thumbnail,
+                videoUrl = video.videoUrl,
+                filePath = "local_${video.id}.mp4",
+                sizeBytes = mockSize,
+                progress = 0,
+                status = "downloading",
+                timestamp = System.currentTimeMillis()
+            )
+            repository.insertOfflineVideo(offlineVideo)
+
+            // Simulate progress update in a coroutine
+            launch {
+                for (p in 10..100 step 20) {
+                    kotlinx.coroutines.delay(600)
+                    val updated = offlineVideo.copy(
+                        progress = p,
+                        status = if (p == 100) "downloaded" else "downloading"
+                    )
+                    repository.insertOfflineVideo(updated)
+                }
+            }
+        }
+    }
+
+    fun deleteOfflineVideo(videoId: String) {
+        viewModelScope.launch {
+            repository.deleteOfflineVideo(videoId)
+        }
+    }
+
+    private val _currentUser = MutableStateFlow<User?>(null)
+    val currentUser = _currentUser.asStateFlow()
+
+    private val _scheduledLives = MutableStateFlow<List<ScheduledLive>>(
+        listOf(
+            ScheduledLive(
+                id = "live_sched_1",
+                creatorId = "u1",
+                creatorName = "Pasteur Paul",
+                title = "Grand Culte de Louange & Enseignement",
+                description = "Rejoignez-nous pour un moment intense de prière et d'édification spirituelle sur le thème de la Foi.",
+                scheduledTimestamp = System.currentTimeMillis() + (2 * 3600 * 1000 + 45 * 60 * 1000), // In 2h 45m
+                category = "Culte & Enseignement",
+                subscriberCount = 248,
+                isNotificationSubscribed = false
+            ),
+            ScheduledLive(
+                id = "live_sched_2",
+                creatorId = "u1",
+                creatorName = "Pasteur Paul",
+                title = "Prière du Soir & Veillée d'Intercession",
+                description = "Un temps d'intercession communautaire pour les malades, les familles et la paix.",
+                scheduledTimestamp = System.currentTimeMillis() + (24 * 3600 * 1000), // Tomorrow
+                category = "Prière & Intercession",
+                subscriberCount = 182,
+                isNotificationSubscribed = true
+            )
+        )
+    )
+    val scheduledLives = _scheduledLives.asStateFlow()
+        .flatMapLatest { list ->
+            kotlinx.coroutines.flow.flowOf(list.filter { !it.isBlocked })
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    fun scheduleLive(
+        title: String,
+        description: String,
+        scheduledTimestamp: Long,
+        category: String = "Culte & Enseignement"
+    ) {
+        viewModelScope.launch {
+            val user = _currentUser.value
+            val newLive = ScheduledLive(
+                id = "live_sched_${System.currentTimeMillis()}",
+                creatorId = user?.id ?: "u1",
+                creatorName = user?.name ?: "Créateur",
+                creatorAvatarUrl = user?.avatarUrl,
+                title = title,
+                description = description,
+                scheduledTimestamp = scheduledTimestamp,
+                category = category,
+                subscriberCount = 1
+            )
+            
+            // Automated context moderation for scheduled lives
+            // We can reuse checkVideoContext as it has title and description
+            val tempVideo = Video(title = title, description = description)
+            val isAppropriate = moderationService.checkVideoContext(tempVideo)
+            
+            val moderatedLive = if (!isAppropriate) {
+                newLive.copy(isBlocked = true)
+            } else {
+                newLive
+            }
+            
+            _scheduledLives.value = listOf(moderatedLive) + _scheduledLives.value
+        }
+    }
+
+    fun toggleLiveNotification(liveId: String) {
+        _scheduledLives.value = _scheduledLives.value.map { live ->
+            if (live.id == liveId) {
+                val newSubscribed = !live.isNotificationSubscribed
+                val newCount = if (newSubscribed) live.subscriberCount + 1 else (live.subscriberCount - 1).coerceAtLeast(0)
+                live.copy(
+                    isNotificationSubscribed = newSubscribed,
+                    subscriberCount = newCount
+                )
+            } else {
+                live
+            }
+        }
+    }
+
+    fun deleteScheduledLive(liveId: String) {
+        _scheduledLives.value = _scheduledLives.value.filter { it.id != liveId }
+    }
+
+    fun reportLive(liveId: String) {
+        _scheduledLives.value = _scheduledLives.value.map { live ->
+            if (live.id == liveId) {
+                val newCount = live.reportCount + 1
+                live.copy(
+                    reportCount = newCount,
+                    isBlocked = live.isBlocked || newCount >= 2
+                )
+            } else {
+                live
+            }
+        }
+    }
+
+    private val _isPremiumTrialActive = MutableStateFlow(true)
+    val isPremiumTrialActive = _isPremiumTrialActive.asStateFlow()
+
+    private val transcriptionService = TranscriptionService()
+    private val moderationService = ModerationService()
+
+    private val _transcribingVideoIds = MutableStateFlow<Set<String>>(emptySet())
+    val transcribingVideoIds = _transcribingVideoIds.asStateFlow()
+
+    fun generateTranscriptionForVideo(video: Video) {
+        viewModelScope.launch {
+            if (_transcribingVideoIds.value.contains(video.id)) return@launch
+            _transcribingVideoIds.value = _transcribingVideoIds.value + video.id
+            try {
+                val transcriptionText = transcriptionService.generateTranscription(video)
+                val updatedVideo = video.copy(transcription = transcriptionText)
+                repository.insertVideos(listOf(updatedVideo))
+            } catch (e: Exception) {
+                android.util.Log.e("MainViewModel", "Erreur transcription", e)
+            } finally {
+                _transcribingVideoIds.value = _transcribingVideoIds.value - video.id
+            }
+        }
+    }
+
+    fun saveCollection(id: String?, name: String, description: String, traditionId: String, videoIds: List<String> = emptyList()) {
+        viewModelScope.launch {
+            val finalId = id ?: "col_${System.currentTimeMillis()}"
+            val newCollection = VideoCollection(
+                id = finalId,
+                name = name,
+                description = description,
+                traditionId = traditionId,
+                videoIds = videoIds
+            )
+            repository.insertCollection(newCollection)
+        }
+    }
+
+    fun deleteCollection(collectionId: String) {
+        viewModelScope.launch {
+            repository.deleteCollection(collectionId)
+        }
+    }
+
+    fun addVideoToCollection(collectionId: String, videoId: String) {
+        viewModelScope.launch {
+            val collections = allCollections.value
+            val collection = collections.find { it.id == collectionId } ?: return@launch
+            if (!collection.videoIds.contains(videoId)) {
+                val updated = collection.copy(videoIds = collection.videoIds + videoId)
+                repository.insertCollection(updated)
+            }
+        }
+    }
+
+    fun removeVideoFromCollection(collectionId: String, videoId: String) {
+        viewModelScope.launch {
+            val collections = allCollections.value
+            val collection = collections.find { it.id == collectionId } ?: return@launch
+            if (collection.videoIds.contains(videoId)) {
+                val updated = collection.copy(videoIds = collection.videoIds - videoId)
+                repository.insertCollection(updated)
+            }
+        }
+    }
+
+    fun updateCollectionVideos(collectionId: String, videoIds: List<String>) {
+        viewModelScope.launch {
+            val collections = allCollections.value
+            val collection = collections.find { it.id == collectionId } ?: return@launch
+            val updated = collection.copy(videoIds = videoIds)
+            repository.insertCollection(updated)
+        }
+    }
+
+    private val _hasSeenOnboarding = MutableStateFlow<Boolean>(true)
+    val hasSeenOnboarding = _hasSeenOnboarding.asStateFlow()
+
+    fun markOnboardingSeen() {
+        viewModelScope.launch {
+            _hasSeenOnboarding.value = true
+            repository.savePreference("has_seen_onboarding", "true")
+        }
+    }
+
+    init {
+        loadPreferences()
+        seedDatabase()
+    }
+
+    private fun loadPreferences() {
+        viewModelScope.launch {
+            val onboardingPref = repository.getPreference("has_seen_onboarding")
+            _hasSeenOnboarding.value = onboardingPref?.value == "true"
+
+            val pref = repository.getPreference("selected_religion")
+            _selectedReligion.value = pref?.value
+            
+            val darkPref = repository.getPreference("theme_mode")
+            _themeMode.value = try {
+                com.example.ui.theme.ThemeMode.valueOf(darkPref?.value ?: "SYSTEM")
+            } catch (e: Exception) {
+                com.example.ui.theme.ThemeMode.SYSTEM
+            }
+            
+            // Mock current user for demo
+            _currentUser.value = User(
+                id = "u1",
+                name = "Utilisateur Démo",
+                email = "demo@example.com",
+                bio = "Chercheur de vérité et passionné de spiritualité.",
+                associatedReligionId = pref?.value,
+                isVerified = true,
+                activityLevel = 42,
+                avatarUrl = "https://example.com/avatar.jpg"
+            )
+            
+            // Check trial period (1 year = 31536000000 ms)
+            val oneYearMs = 31536000000L
+            val currentTime = System.currentTimeMillis()
+            _isPremiumTrialActive.value = (currentTime - (_currentUser.value?.createdAt ?: currentTime)) < oneYearMs
+        }
+    }
+
+    fun selectReligion(religionId: String?) {
+        viewModelScope.launch {
+            _selectedReligion.value = religionId
+            if (religionId != null) {
+                repository.savePreference("selected_religion", religionId)
+            } else {
+                repository.deletePreference("selected_religion")
+            }
+        }
+    }
+
+    fun likePost(postId: String) {
+        viewModelScope.launch {
+            repository.likePost(postId)
+        }
+    }
+
+    fun reportPost(postId: String) {
+        viewModelScope.launch {
+            repository.reportPost(postId)
+            // Auto-block if too many reports (simulated)
+            val post = posts.value.find { it.id == postId }
+            if (post != null && post.reportCount >= 2) {
+                repository.blockPost(postId)
+            }
+        }
+    }
+
+    fun deletePost(postId: String) {
+        viewModelScope.launch {
+            repository.deletePost(postId)
+        }
+    }
+
+    fun reportVideo(videoId: String) {
+        viewModelScope.launch {
+            repository.reportVideo(videoId)
+        }
+    }
+
+    fun blockVideo(videoId: String) {
+        viewModelScope.launch {
+            repository.blockVideo(videoId)
+        }
+    }
+
+    fun deleteVideo(videoId: String) {
+        viewModelScope.launch {
+            repository.deleteVideo(videoId)
+        }
+    }
+
+    fun reportComment(commentId: String) {
+        viewModelScope.launch {
+            repository.reportComment(commentId)
+        }
+    }
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    fun getCommentsForVideo(videoId: String): StateFlow<List<Comment>> {
+        return repository.getCommentsForVideo(videoId)
+            .flatMapLatest { list ->
+                kotlinx.coroutines.flow.flowOf(list.filter { !it.isBlocked })
+            }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    }
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    fun getCommentsForPost(postId: String): StateFlow<List<Comment>> {
+        return repository.getCommentsForPost(postId)
+            .flatMapLatest { list ->
+                kotlinx.coroutines.flow.flowOf(list.filter { !it.isBlocked })
+            }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    }
+
+    fun addComment(text: String, videoId: String? = null, postId: String? = null) {
+        viewModelScope.launch {
+            val user = _currentUser.value ?: return@launch
+            val comment = Comment(
+                id = java.util.UUID.randomUUID().toString(),
+                postId = postId ?: "",
+                videoId = videoId ?: "",
+                authorId = user.id,
+                authorName = user.name,
+                authorAvatar = user.avatarUrl,
+                text = text,
+                timestamp = System.currentTimeMillis()
+            )
+            repository.insertComment(comment)
+        }
+    }
+
+    fun createPost(text: String, category: String = "General") {
+        viewModelScope.launch {
+            val user = _currentUser.value ?: return@launch
+            val newPost = Post(
+                id = java.util.UUID.randomUUID().toString(),
+                authorId = user.id,
+                authorName = user.name,
+                authorAvatar = user.avatarUrl,
+                text = text,
+                category = category,
+                timestamp = System.currentTimeMillis()
+            )
+            
+            // Automated context moderation
+            val isAppropriate = moderationService.checkPostContext(newPost)
+            if (!isAppropriate) {
+                // Post is out of context, we block it immediately
+                val moderatedPost = newPost.copy(isBlocked = true)
+                repository.insertPost(moderatedPost)
+                // We can notify the user or just not show it
+            } else {
+                repository.insertPost(newPost)
+            }
+        }
+    }
+
+    fun publishVideo(video: Video, onComplete: () -> Unit) {
+        viewModelScope.launch {
+            // Automated context moderation for videos
+            val isAppropriate = moderationService.checkVideoContext(video)
+            val moderatedVideo = if (!isAppropriate) {
+                video.copy(isBlocked = true)
+            } else {
+                video
+            }
+            
+            // We still save it (so it exists in the database/firestore), 
+            // but it's marked as blocked if out of context.
+            com.example.data.firestore.FirestoreService().saveVideo(moderatedVideo)
+            onComplete()
+        }
+    }
+
+    fun updateProfile(name: String, bio: String, avatarUrl: String? = null) {
+        viewModelScope.launch {
+            val user = _currentUser.value ?: return@launch
+            val updatedUser = user.copy(name = name, bio = bio, avatarUrl = avatarUrl)
+            _currentUser.value = updatedUser
+            // En production, on sauvegarderait ici dans Room ou Firestore
+        }
+    }
+
+    fun saveFilter(filterState: FilterState) {
+        viewModelScope.launch {
+            if (filterState.hasActiveFilters) {
+                repository.saveFilter(filterState.toSavedFilter())
+            }
+        }
+    }
+
+    fun deleteSavedFilter(filterId: Int) {
+        viewModelScope.launch {
+            repository.deleteSavedFilter(filterId)
+        }
+    }
+
+    fun clearRecentFilters() {
+        viewModelScope.launch {
+            repository.clearRecentFilters()
+        }
+    }
+
+    private fun seedDatabase() {
+        viewModelScope.launch {
+            val initialTraditions = listOf(
+                Tradition("christian", "Christianisme", "✝️ La voie de l'amour et de la grâce.", "#D4A24C", "✝️"),
+                Tradition("islam", "Islam", "☪️ La voie de la soumission et de la paix.", "#2F8B7C", "☪️"),
+                Tradition("judaism", "Judaïsme", "✡️ La voie de l'alliance et de la loi.", "#B76E54", "✡️"),
+                Tradition("buddhism", "Bouddhisme", "☸️ La voie de l'éveil et de la compassion.", "#9FA8DA", "☸️"),
+                Tradition("hinduism", "Hindouisme", "🕉️ La voie du dharma et de la dévotion.", "#E0A5C9", "🕉️"),
+                Tradition("free", "Spiritualité libre", "🌿 La recherche personnelle du sens.", "#9CAF88", "🌿")
+            )
+            repository.insertTraditions(initialTraditions)
+
+            val sampleVideos = listOf(
+                Video("v1", "Le Sermon sur la Montagne", "Pasteur Marc", "12:30", "christian", 1200, "thumb_v1", "teaching"),
+                Video("v2", "La Sagesse du Soufisme", "Imam Ahmed", "15:45", "islam", 850, "thumb_v2", "teaching"),
+                Video("v3", "Méditation de Pleine Conscience", "Moine Chen", "20:00", "buddhism", 3200, "thumb_v3", "prayer"),
+                Video("v4", "Le Sens du Shabbat", "Rabbin David", "18:20", "judaism", 950, "thumb_v4", "teaching"),
+                Video("v5", "Débat: Foi et Raison", "Dialogue Inter", "45:00", "free", 5000, "thumb_v5", "debate", Video.CATEGORY_DEBATE),
+                Video("v6", "L'Appel de la Foi", "Missionnaire Jean", "10:00", "christian", 1500, "thumb_v6", "evangelization", Video.CATEGORY_EVANGELIZATION),
+                Video("s1", "Prière matinale", "Sœur Marie", "00:60", "christian", 15000, "s1", "shorts", Video.CATEGORY_SHORTS, isShort = true),
+                Video("s2", "Appel à la prière", "Muezzin", "00:45", "islam", 25000, "s2", "shorts", Video.CATEGORY_SHORTS, isShort = true),
+                Video("s3", "Cloche Zen", "Maître Zen", "00:30", "buddhism", 8000, "s3", "shorts", Video.CATEGORY_SHORTS, isShort = true)
+            )
+            repository.insertVideos(sampleVideos)
+
+            val samplePosts = listOf(
+                Post("p1", "u2", "Imam Ahmed", null, "La paix est au cœur de chaque tradition. Partageons ce qui nous unit.", null, null, System.currentTimeMillis() - 3600000, 150, 24, 12, "islam", "General", listOf("Paix", "Unité")),
+                Post("p2", "u3", "Sœur Marie", null, "Quelle est votre prière préférée pour commencer la journée ?", null, null, System.currentTimeMillis() - 7200000, 85, 45, 5, "christian", "General", listOf("Prière", "Matin")),
+                Post("p3", "u4", "Philosophe Libre", null, "Le débat d'aujourd'hui : Peut-on être spirituel sans religion ?", null, null, System.currentTimeMillis() - 10800000, 320, 156, 80, "free", "Debate", listOf("Débat", "Philosophie"))
+            )
+            repository.insertPosts(samplePosts)
+
+            val sampleGroups = listOf(
+                Group("g1", "Cercle Interreligieux", "Un espace de dialogue respectueux.", null, null, "u1", 1200, "free"),
+                Group("g2", "Méditation Matinale", "Pratiquons ensemble chaque matin.", null, null, "u5", 450, "buddhism")
+            )
+            repository.insertGroups(sampleGroups)
+
+            // Seed default collections
+            val sampleCollections = listOf(
+                VideoCollection(
+                    id = "col_default_1",
+                    name = "Sagesse & Enseignements Chrétiens",
+                    description = "Une collection d'enseignements profonds sur la foi et l'amour du prochain.",
+                    traditionId = "christian",
+                    videoIds = listOf("v1", "v6")
+                ),
+                VideoCollection(
+                    id = "col_default_2",
+                    name = "Sagesse Orientale & Méditation",
+                    description = "Exercices et réflexions autour de l'éveil et de la paix intérieure.",
+                    traditionId = "buddhism",
+                    videoIds = listOf("v3")
+                )
+            )
+            sampleCollections.forEach {
+                repository.insertCollection(it)
+            }
+
+            val sampleComments = listOf(
+                Comment(
+                    id = "c1",
+                    videoId = "s1",
+                    authorName = "Sœur Marie",
+                    text = "Que la paix du Seigneur soit avec nous tous. Merci pour cet enseignement !",
+                    timestamp = System.currentTimeMillis() - 600000
+                ),
+                Comment(
+                    id = "c2",
+                    videoId = "s1",
+                    authorName = "Frère Antoine",
+                    text = "Ce passage résonne particulièrement dans mon cœur.",
+                    timestamp = System.currentTimeMillis() - 1500000
+                )
+            )
+            sampleComments.forEach {
+                repository.insertComment(it)
+            }
+        }
+    }
+}
+
+data class SpiritualJournalEntry(
+    val id: String = java.util.UUID.randomUUID().toString(),
+    val title: String,
+    val content: String,
+    val tradition: String,
+    val timestamp: Long = System.currentTimeMillis()
+)
+
