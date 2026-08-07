@@ -21,6 +21,7 @@ class FirestoreMessagingService {
 
     fun observeConversations(): Flow<List<Conversation>> = callbackFlow {
         val collection = conversationsCollection ?: run {
+            trySend(emptyList())
             close()
             return@callbackFlow
         }
@@ -28,7 +29,8 @@ class FirestoreMessagingService {
             .orderBy("lastMessageTime", Query.Direction.DESCENDING)
             .addSnapshotListener { snapshot, error ->
                 if (error != null) {
-                    Log.e("FirestoreMsg", "Erreur observeConversations", error)
+                    Log.w("FirestoreMsg", "observeConversations non disponible (${error.message})")
+                    trySend(emptyList())
                     close()
                     return@addSnapshotListener
                 }
@@ -40,6 +42,7 @@ class FirestoreMessagingService {
 
     fun observeMessages(conversationId: String): Flow<List<Message>> = callbackFlow {
         val collection = messagesCollection ?: run {
+            trySend(emptyList())
             close()
             return@callbackFlow
         }
@@ -48,7 +51,8 @@ class FirestoreMessagingService {
             .orderBy("timestamp", Query.Direction.ASCENDING)
             .addSnapshotListener { snapshot, error ->
                 if (error != null) {
-                    Log.e("FirestoreMsg", "Erreur observeMessages", error)
+                    Log.w("FirestoreMsg", "observeMessages non disponible (${error.message})")
+                    trySend(emptyList())
                     close()
                     return@addSnapshotListener
                 }

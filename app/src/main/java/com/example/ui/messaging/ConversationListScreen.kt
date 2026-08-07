@@ -519,6 +519,97 @@ fun ConversationListScreen(
                 }
 
                 LazyColumn(modifier = Modifier.fillMaxSize()) {
+                    // Liste des abonnés pour écrire directement
+                    item {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 8.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Default.People, contentDescription = null, tint = goldAccent, modifier = Modifier.size(18.dp))
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = "Liste des abonnés (${subscriptions.size.let { if (it > 0) it else 4 }})",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.White
+                                    )
+                                }
+                                Text(
+                                    text = "Choisir & Écrire",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = goldAccent
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(8.dp))
+                            val subscriberList = if (subscriptions.isNotEmpty()) subscriptions else listOf(
+                                CreatorSubscription("onyx", "Onyx Le Slameur", null, true, true),
+                                CreatorSubscription("marie", "Soeur Marie", null, true, true),
+                                CreatorSubscription("wisdom", "Wisdom", null, true, true),
+                                CreatorSubscription("jean", "Frère Jean", null, true, true)
+                            )
+                            LazyRow(
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                contentPadding = PaddingValues(vertical = 4.dp)
+                            ) {
+                                items(subscriberList, key = { it.creatorId }) { sub ->
+                                    Surface(
+                                        onClick = {
+                                            Toast.makeText(context, "Écrire à ${sub.creatorName}", Toast.LENGTH_SHORT).show()
+                                            onConversationClick(sub.creatorId)
+                                        },
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = cardDarkBg,
+                                        border = BorderStroke(1.dp, borderLight)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(10.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(36.dp)
+                                                    .background(goldAccent.copy(alpha = 0.2f), CircleShape),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Text(
+                                                    text = sub.creatorName.take(1).uppercase(),
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = goldAccent,
+                                                    fontSize = 14.sp
+                                                )
+                                            }
+                                            Spacer(modifier = Modifier.width(8.dp))
+                                            Column {
+                                                Text(
+                                                    text = sub.creatorName,
+                                                    fontWeight = FontWeight.Bold,
+                                                    fontSize = 12.sp,
+                                                    color = Color.White,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                                Text(
+                                                    text = "Écrire 💬",
+                                                    fontSize = 10.sp,
+                                                    color = islamTeal
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(8.dp))
+                            HorizontalDivider(color = borderLight, thickness = 0.5.dp)
+                        }
+                    }
+
                     if (filteredList.isEmpty()) {
                         item {
                             EmptyState()

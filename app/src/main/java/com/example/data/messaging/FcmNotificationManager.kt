@@ -81,16 +81,20 @@ class FcmNotificationManager private constructor(private val context: Context) {
     private fun fetchFcmToken() {
         try {
             FirebaseMessaging.getInstance().token.addOnCompleteListener { task ->
-                if (task.isSuccessful) {
-                    val token = task.result
-                    _fcmToken.value = token
-                    Log.d(TAG, "FCM Token retrieved: $token")
-                } else {
-                    Log.w(TAG, "Fetching FCM registration token failed", task.exception)
+                try {
+                    if (task.isSuccessful) {
+                        val token = task.result
+                        _fcmToken.value = token
+                        Log.d(TAG, "FCM Token retrieved: $token")
+                    } else {
+                        Log.w(TAG, "Fetching FCM registration token skipped or failed (offline/mock fallback mode)", task.exception)
+                    }
+                } catch (e: Exception) {
+                    Log.w(TAG, "FCM Token task completion error caught gracefully", e)
                 }
             }
         } catch (e: Exception) {
-            Log.e(TAG, "Error initializing FCM Token", e)
+            Log.e(TAG, "FCM non disponible ou Google Play Services indisponibles (mode local actif)", e)
         }
     }
 
@@ -180,12 +184,16 @@ class FcmNotificationManager private constructor(private val context: Context) {
         try {
             FirebaseMessaging.getInstance().subscribeToTopic(topic)
                 .addOnCompleteListener { task ->
-                    if (task.isSuccessful) {
-                        Log.d(TAG, "Subscribed to FCM topic: $topic")
+                    try {
+                        if (task.isSuccessful) {
+                            Log.d(TAG, "Subscribed to FCM topic: $topic")
+                        }
+                    } catch (e: Exception) {
+                        Log.w(TAG, "Topic subscription error caught", e)
                     }
                 }
         } catch (e: Exception) {
-            Log.e(TAG, "Error subscribing to topic $topic", e)
+            Log.e(TAG, "Error subscribing to topic $topic (mode local actif)", e)
         }
     }
 
@@ -193,12 +201,16 @@ class FcmNotificationManager private constructor(private val context: Context) {
         try {
             FirebaseMessaging.getInstance().unsubscribeFromTopic(topic)
                 .addOnCompleteListener { task ->
-                    if (task.isSuccessful) {
-                        Log.d(TAG, "Unsubscribed from FCM topic: $topic")
+                    try {
+                        if (task.isSuccessful) {
+                            Log.d(TAG, "Unsubscribed from FCM topic: $topic")
+                        }
+                    } catch (e: Exception) {
+                        Log.w(TAG, "Topic unsubscription error caught", e)
                     }
                 }
         } catch (e: Exception) {
-            Log.e(TAG, "Error unsubscribing from topic $topic", e)
+            Log.e(TAG, "Error unsubscribing from topic $topic (mode local actif)", e)
         }
     }
 

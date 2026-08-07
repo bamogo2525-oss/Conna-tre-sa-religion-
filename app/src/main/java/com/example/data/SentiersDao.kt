@@ -16,6 +16,8 @@ import com.example.data.model.WatchHistory
 import com.example.data.model.OfflineVideo
 import com.example.data.model.FavoriteVideo
 import com.example.data.model.Comment
+import com.example.data.model.StudioDraft
+import com.example.data.model.SpiritualPracticeLog
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -168,4 +170,33 @@ interface SentiersDao {
 
     @Query("SELECT EXISTS(SELECT 1 FROM favorite_videos WHERE videoId = :videoId LIMIT 1)")
     suspend fun isFavoriteVideo(videoId: String): Boolean
+
+    // Studio Drafts
+    @Query("SELECT * FROM studio_drafts ORDER BY lastModified DESC")
+    fun getAllStudioDrafts(): Flow<List<StudioDraft>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertStudioDraft(draft: StudioDraft)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertStudioDrafts(drafts: List<StudioDraft>)
+
+    @Query("DELETE FROM studio_drafts WHERE id = :draftId")
+    suspend fun deleteStudioDraft(draftId: String)
+
+    // Spiritual Practice Logs (Méditation / Lecture Spirituelle / Prière)
+    @Query("SELECT * FROM spiritual_practice_logs ORDER BY timestamp DESC")
+    fun getAllSpiritualPracticeLogs(): Flow<List<SpiritualPracticeLog>>
+
+    @Query("SELECT * FROM spiritual_practice_logs WHERE dateString = :date ORDER BY timestamp DESC")
+    fun getSpiritualPracticeLogsByDate(date: String): Flow<List<SpiritualPracticeLog>>
+
+    @Query("SELECT SUM(durationMinutes) FROM spiritual_practice_logs WHERE dateString = :date")
+    fun getTotalPracticeMinutesByDate(date: String): Flow<Int?>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertSpiritualPracticeLog(log: SpiritualPracticeLog)
+
+    @Query("DELETE FROM spiritual_practice_logs WHERE id = :logId")
+    suspend fun deleteSpiritualPracticeLog(logId: String)
 }

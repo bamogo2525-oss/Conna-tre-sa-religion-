@@ -20,6 +20,8 @@ import com.example.data.model.WatchHistory
 import com.example.data.model.OfflineVideo
 import com.example.data.model.Comment
 import com.example.data.model.FavoriteVideo
+import com.example.data.model.StudioDraft
+import com.example.data.model.SpiritualPracticeLog
 import com.example.data.messaging.*
 import com.example.data.local.MessagingConverters
 
@@ -40,9 +42,11 @@ import com.example.data.local.MessagingConverters
         WatchHistory::class,
         OfflineVideo::class,
         FavoriteVideo::class,
-        Comment::class
+        Comment::class,
+        StudioDraft::class,
+        SpiritualPracticeLog::class
     ],
-    version = 16,
+    version = 18,
     exportSchema = false
 )
 @TypeConverters(MessagingConverters::class)

@@ -86,29 +86,26 @@ fun VideoDetailScreen(
             Text("Vidéo introuvable")
         }
     } else {
+        var isMeditationMode by remember { mutableStateOf(false) }
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            MaterialTheme.colorScheme.background,
-                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.2f)
-                        )
-                    )
-                )
+                .background(if (isMeditationMode) Color.Black else MaterialTheme.colorScheme.background)
         ) {
             // Media3 ExoPlayer Video Player
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .aspectRatio(16f / 9f)
+                    .then(if (isMeditationMode) Modifier.fillMaxHeight().weight(1f) else Modifier.aspectRatio(16f / 9f))
                     .background(Color.Black)
-                    .clip(RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp)),
+                    .then(if (isMeditationMode) Modifier else Modifier.clip(RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp))),
                 contentAlignment = Alignment.Center
             ) {
-                val streamUrl = video.videoUrl.ifBlank {
-                    "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4"
+                val streamUrl = if (video.videoUrl.isNotBlank() && !video.videoUrl.contains("commondatastorage.googleapis.com")) {
+                    video.videoUrl
+                } else {
+                    "https://www.w3schools.com/html/mov_bbb.mp4"
                 }
                 val watchHistoryList by viewModel.watchHistory.collectAsState()
                 val initialPositionMs = remember(videoId) {
@@ -143,7 +140,21 @@ fun VideoDetailScreen(
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Retour", tint = Color.White)
                 }
 
-                if (showResumeIndicator) {
+                IconButton(
+                    onClick = { isMeditationMode = !isMeditationMode },
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(8.dp)
+                        .background(Color.Black.copy(alpha = 0.5f), CircleShape)
+                ) {
+                    Icon(
+                        imageVector = if (isMeditationMode) Icons.Default.FullscreenExit else Icons.Default.SelfImprovement,
+                        contentDescription = "Mode Méditation",
+                        tint = Color.White
+                    )
+                }
+
+                if (showResumeIndicator && !isMeditationMode) {
                     val progressMinutes = (initialPositionMs / 1000 / 60)
                     val progressSeconds = (initialPositionMs / 1000 % 60)
                     val progressText = String.format("%02d:%02d", progressMinutes, progressSeconds)
@@ -176,55 +187,99 @@ fun VideoDetailScreen(
                 }
             }
 
-            LazyColumn(modifier = Modifier.fillMaxSize()) {
-                item {
-                    VideoInfoSection(
-                        video = video,
-                        onSpeakDescription = {
-                            speakText(
-                                "Description de la vidéo",
-                                "Titre : ${video.title}. Auteur : ${video.author}. Vues : ${video.views}. Likes : ${video.likes}. Description : ${video.description.ifBlank { "Aucune description détaillée." }}"
-                            )
+            if (!isMeditationMode) {
+                LazyColumn(modifier = Modifier.fillMaxSize()) {
+                    item {
+                        VideoInfoSection(
+                            video = video,
+                            onSpeakDescription = {
+                                speakText(
+                                    "Description de la vidéo",
+                                    "Titre : ${video.title}. Auteur : ${video.author}. Vues : ${video.views}. Likes : ${video.likes}. Description : ${video.description.ifBlank { "Aucune description détaillée." }}"
+                                )
+                            }
+                        )
+                    }
+
+                    item {
+                        VideoActionsRow(
+                            video = video,
+                            viewModel = viewModel,
+                            onMeditationClick = { isMeditationMode = true }
+                        )
+                    }
+
+                    item {
+                        val transcribingIds by viewModel.transcribingVideoIds.collectAsState()
+                        val isTranscribing = transcribingIds.contains(videoId)
+                        
+                        TranscriptionSection(
+                            video = video,
+                            isTranscribing = isTranscribing,
+                            onGenerateClick = {
+                                viewModel.generateTranscriptionForVideo(video)
+                            },
+                            onSpeakTranscription = { text ->
+                                speakText("Transcription & Sous-titres", text)
+                            }
+                        )
+                    }
+
+                    item {
+                        AuthorCard(video.author)
+                    }
+
+                    item {
+                        HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp))
+                        Text(
+                            text = "Vidéos similaires",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                        )
+                    }
+
+                    items(relatedVideos) { related ->
+                        VideoCard(video = related, onClick = { onVideoClick(related.id) })
+                    }
+                }
+            } else {
+                // Meditation Mode bottom status / exit prompt
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    color = Color.Black.copy(alpha = 0.8f)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.SelfImprovement, contentDescription = null, tint = Color.White)
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column {
+                                Text(
+                                    text = "Mode Méditation Actif",
+                                    color = Color.White,
+                                    fontWeight = FontWeight.Bold,
+                                    style = MaterialTheme.typography.titleSmall
+                                )
+                                Text(
+                                    text = video.title,
+                                    color = Color.White.copy(alpha = 0.7f),
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
                         }
-                    )
-                }
-
-                item {
-                    VideoActionsRow(video = video, viewModel = viewModel)
-                }
-
-                item {
-                    val transcribingIds by viewModel.transcribingVideoIds.collectAsState()
-                    val isTranscribing = transcribingIds.contains(videoId)
-                    
-                    TranscriptionSection(
-                        video = video,
-                        isTranscribing = isTranscribing,
-                        onGenerateClick = {
-                            viewModel.generateTranscriptionForVideo(video)
-                        },
-                        onSpeakTranscription = { text ->
-                            speakText("Transcription & Sous-titres", text)
+                        Button(
+                            onClick = { isMeditationMode = false },
+                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+                        ) {
+                            Text("Quitter", color = MaterialTheme.colorScheme.onPrimaryContainer)
                         }
-                    )
-                }
-
-                item {
-                    AuthorCard(video.author)
-                }
-
-                item {
-                    HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp))
-                    Text(
-                        text = "Vidéos similaires",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                    )
-                }
-
-                items(relatedVideos) { related ->
-                    VideoCard(video = related, onClick = { onVideoClick(related.id) })
+                    }
                 }
             }
 
@@ -331,7 +386,7 @@ fun VideoInfoSection(video: Video, onSpeakDescription: () -> Unit) {
 }
 
 @Composable
-fun VideoActionsRow(video: Video, viewModel: MainViewModel) {
+fun VideoActionsRow(video: Video, viewModel: MainViewModel, onMeditationClick: () -> Unit) {
     val downloads by viewModel.allOfflineVideos.collectAsState()
     val downloadInfo = downloads.find { it.videoId == video.id }
 
@@ -379,6 +434,7 @@ fun VideoActionsRow(video: Video, viewModel: MainViewModel) {
             }
         }
         
+        ActionButton(Icons.Default.SelfImprovement, "Méditation", onClick = onMeditationClick)
         ActionButton(Icons.Default.LibraryAdd, "Enregistrer")
     }
 }

@@ -8,6 +8,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -18,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -59,6 +62,7 @@ fun ProfileScreen(
     val user by viewModel.currentUser.collectAsState()
     val traditions by viewModel.traditions.collectAsState()
     val context = LocalContext.current
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     val firestoreService = remember { FirestoreService() }
 
@@ -71,6 +75,24 @@ fun ProfileScreen(
     var showAuthDialog by remember { mutableStateOf(false) }
     var showScheduleLiveDialog by remember { mutableStateOf(false) }
     var selectedTab by remember { mutableIntStateOf(0) } // 0: Vidéos Firestore, 1: Compte Firebase, 2: Options
+
+    var isViewingChannel by remember { mutableStateOf(false) }
+    var currentSubScreen by remember { mutableStateOf<String?>(null) }
+    var showAccountSwitcher by remember { mutableStateOf(false) }
+    var showChannelSettingsSheet by remember { mutableStateOf(false) }
+
+    // TikTok-style profile options and dialogs
+    var showOptionsMenuSheet by remember { mutableStateOf(false) }
+    var showSettingsPrivacySheet by remember { mutableStateOf(false) }
+    var showFindFriendsSheet by remember { mutableStateOf(false) }
+    var showShareProfileSheet by remember { mutableStateOf(false) }
+    var showActivityCenterSheet by remember { mutableStateOf(false) }
+    var showBalanceSheet by remember { mutableStateOf(false) }
+
+    var isPrivateAccount by remember { mutableStateOf(false) }
+    var showProfileVisits by remember { mutableStateOf(true) }
+    var allowDownloads by remember { mutableStateOf(true) }
+    var dataSaverEnabled by remember { mutableStateOf(false) }
 
     var editName by remember { mutableStateOf("") }
     var editBio by remember { mutableStateOf("") }
@@ -90,6 +112,9 @@ fun ProfileScreen(
         else -> user?.email ?: ""
     }
 
+    val fcmManager = remember { com.example.data.messaging.FcmNotificationManager.getInstance(context) }
+    val subscriptions by fcmManager.subscriptions.collectAsState()
+
     val isFirebaseConnected = authState is AuthState.Authenticated && displayEmail != "invite@sentiers.app"
     val isCreator = user?.isCreator ?: false
 
@@ -99,8 +124,10 @@ fun ProfileScreen(
             add("Shorts")
             add("Téléchargements")
             add("Favoris")
+            add("Créateurs suivis")
             add("Historique")
             add("Journal")
+            add("Suivi Spirituel")
             add("Soutien & Dons")
             if (isCreator) {
                 add("Tableau de bord")
@@ -114,7 +141,9 @@ fun ProfileScreen(
     val downloads by viewModel.allOfflineVideos.collectAsState()
     val watchHistoryList by viewModel.watchHistory.collectAsState()
     val journalEntries by viewModel.journalEntries.collectAsState()
+    val practiceLogs by viewModel.spiritualPracticeLogs.collectAsState()
     var showAddJournalDialog by remember { mutableStateOf(false) }
+    var showAddPracticeDialog by remember { mutableStateOf(false) }
     var showSecuritySettingsDialog by remember { mutableStateOf(false) }
     var biometricLockEnabled by remember { mutableStateOf(false) }
     var localEncryptionActive by remember { mutableStateOf(true) }
@@ -356,12 +385,759 @@ fun ProfileScreen(
         )
     }
 
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
-        contentPadding = PaddingValues(bottom = 88.dp)
-    ) {
+    if (showAccountSwitcher) {
+        AlertDialog(
+            onDismissRequest = { showAccountSwitcher = false },
+            title = { Text("Changer de compte", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { 
+                                showAccountSwitcher = false
+                                Toast.makeText(context, "Compte Bamogo Barachi sélectionné", Toast.LENGTH_SHORT).show()
+                            }
+                            .padding(vertical = 4.dp),
+                        color = Color.Transparent
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFFE91E63)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text("B", color = Color.White, fontWeight = FontWeight.Bold)
+                            }
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(displayName, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                Text("@${displayEmail.substringBefore("@")}-p3d2u", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Icon(Icons.Default.Check, contentDescription = "Actif", tint = MaterialTheme.colorScheme.primary)
+                        }
+                    }
+                    
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { 
+                                showAccountSwitcher = false
+                                Toast.makeText(context, "Compte Sentiers Officiel sélectionné", Toast.LENGTH_SHORT).show()
+                            }
+                            .padding(vertical = 4.dp),
+                        color = Color.Transparent
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.primary),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text("S", color = Color.White, fontWeight = FontWeight.Bold)
+                            }
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Sentiers Officiel", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                Text("@sentiers_app • 15k abonnés", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { 
+                                showAccountSwitcher = false
+                                Toast.makeText(context, "Mode Invité activé", Toast.LENGTH_SHORT).show()
+                            }
+                            .padding(vertical = 4.dp),
+                        color = Color.Transparent
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(CircleShape)
+                                    .background(Color.Gray),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text("I", color = Color.White, fontWeight = FontWeight.Bold)
+                            }
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Invité", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                Text("Utiliser l'application en mode anonyme", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                    
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+                    
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { 
+                                showAccountSwitcher = false
+                                Toast.makeText(context, "Fonctionnalité de création de compte bientôt disponible", Toast.LENGTH_SHORT).show()
+                            }
+                            .padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Text("Ajouter un compte", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { 
+                                showAccountSwitcher = false
+                                Toast.makeText(context, "Gestion des comptes", Toast.LENGTH_SHORT).show()
+                            }
+                            .padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Default.ManageAccounts, contentDescription = null, modifier = Modifier.size(20.dp))
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Text("Gérer les comptes", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                    }
+                }
+            },
+            confirmButton = {}
+        )
+    }
+
+    if (showChannelSettingsSheet) {
+        AlertDialog(
+            onDismissRequest = { showChannelSettingsSheet = false },
+            title = { Text("Options de la chaîne", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { 
+                                showChannelSettingsSheet = false
+                                onNavigateToSettings()
+                            }
+                            .padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Default.Settings, contentDescription = null, modifier = Modifier.size(20.dp))
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Text("Paramètres", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { 
+                                showChannelSettingsSheet = false
+                                Toast.makeText(context, "Lien de la chaîne copié dans le presse-papiers !", Toast.LENGTH_SHORT).show()
+                            }
+                            .padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(20.dp))
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Text("Partager", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { 
+                                showChannelSettingsSheet = false
+                                Toast.makeText(context, "Chaîne de Bamogo Barachi - Créée en 2026. Version 1.0", Toast.LENGTH_LONG).show()
+                            }
+                            .padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Default.Info, contentDescription = null, modifier = Modifier.size(20.dp))
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Text("À propos de la chaîne", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { 
+                                showChannelSettingsSheet = false
+                                Toast.makeText(context, "Ouverture de l'aide...", Toast.LENGTH_SHORT).show()
+                            }
+                            .padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Default.Help, contentDescription = null, modifier = Modifier.size(20.dp))
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Text("Aide et commentaires", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                    }
+                }
+            },
+            confirmButton = {}
+        )
+    }
+
+    if (showOptionsMenuSheet) {
+        ModalBottomSheet(
+            onDismissRequest = { showOptionsMenuSheet = false }
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 12.dp)
+                    .verticalScroll(rememberScrollState())
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Outils & Ressources", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    IconButton(onClick = { showOptionsMenuSheet = false }) {
+                        Icon(Icons.Default.Close, contentDescription = "Fermer")
+                    }
+                }
+                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+
+                Text("Ressources", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                Spacer(modifier = Modifier.height(6.dp))
+                OptionMenuItemRow(
+                    icon = Icons.Default.AccountBalanceWallet,
+                    title = "Solde",
+                    subtitle = "Portefeuille, recharge et jetons",
+                    onClick = {
+                        showOptionsMenuSheet = false
+                        showBalanceSheet = true
+                    }
+                )
+
+                Spacer(modifier = Modifier.height(14.dp))
+                Text("Outils personnels", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                Spacer(modifier = Modifier.height(6.dp))
+                OptionMenuItemRow(
+                    icon = Icons.Default.History,
+                    title = "Centre des activités",
+                    subtitle = "Historique et statistiques de visionnage",
+                    onClick = {
+                        showOptionsMenuSheet = false
+                        showActivityCenterSheet = true
+                    }
+                )
+                OptionMenuItemRow(
+                    icon = Icons.Default.CloudDownload,
+                    title = "Vidéos hors ligne",
+                    subtitle = "Vidéos et cours enregistrés hors ligne",
+                    onClick = {
+                        showOptionsMenuSheet = false
+                        selectedTab = 2
+                    }
+                )
+                OptionMenuItemRow(
+                    icon = Icons.Default.QrCodeScanner,
+                    title = "Ton code QR",
+                    subtitle = "Scanner ou partager votre profil",
+                    onClick = {
+                        showOptionsMenuSheet = false
+                        showQrDialog = true
+                    }
+                )
+
+                Spacer(modifier = Modifier.height(14.dp))
+                Text("Outils de création et professionnels", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                Spacer(modifier = Modifier.height(6.dp))
+                OptionMenuItemRow(
+                    icon = Icons.Default.AutoAwesome,
+                    title = "TikTok Studio / Studio Créateur",
+                    subtitle = "Gestion des directs, analytics et publication",
+                    onClick = {
+                        showOptionsMenuSheet = false
+                        onNavigateToStudio()
+                    }
+                )
+                OptionMenuItemRow(
+                    icon = Icons.Default.Settings,
+                    title = "Paramètres et confidentialité",
+                    subtitle = "Sécurité, compte, visibilité & cache",
+                    onClick = {
+                        showOptionsMenuSheet = false
+                        showSettingsPrivacySheet = true
+                    }
+                )
+                Spacer(modifier = Modifier.height(24.dp))
+            }
+        }
+    }
+
+    if (showSettingsPrivacySheet) {
+        AlertDialog(
+            onDismissRequest = { showSettingsPrivacySheet = false },
+            title = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = { showSettingsPrivacySheet = false }) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Retour")
+                    }
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("Paramètres et confidentialité", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                }
+            },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 520.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    SettingsCategoryHeader("Activité")
+                    SettingsRowItem(Icons.Default.PostAdd, "Gérer les publications") {
+                        Toast.makeText(context, "Ouverture de la gestion des publications", Toast.LENGTH_SHORT).show()
+                    }
+                    SettingsRowItem(Icons.Default.Tune, "Préférences de contenu") {
+                        Toast.makeText(context, "Préférences de contenu mises à jour", Toast.LENGTH_SHORT).show()
+                    }
+                    SettingsRowItem(Icons.Default.LiveTv, "LIVE") {
+                        showSettingsPrivacySheet = false
+                        showScheduleLiveDialog = true
+                    }
+                    SettingsRowItem(Icons.Default.Notifications, "Notifications") {
+                        Toast.makeText(context, "Paramètres de notification", Toast.LENGTH_SHORT).show()
+                    }
+                    SettingsRowItem(Icons.Default.HourglassEmpty, "Temps d'écran et bien-être") {
+                        Toast.makeText(context, "Temps d'écran aujourd'hui : 42 minutes", Toast.LENGTH_SHORT).show()
+                    }
+                    SettingsRowItem(Icons.Default.FamilyRestroom, "Connexion Famille") {
+                        Toast.makeText(context, "Contrôle parental & Connexion Famille", Toast.LENGTH_SHORT).show()
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+                    SettingsCategoryHeader("Compte")
+                    SettingsRowItem(Icons.Default.Person, "Compte") {
+                        showSettingsPrivacySheet = false
+                        showEditDialog = true
+                    }
+                    SettingsRowItem(Icons.Default.Security, "Sécurité et autorisations") {
+                        showSettingsPrivacySheet = false
+                        showSecuritySettingsDialog = true
+                    }
+                    SettingsRowItem(Icons.Default.Share, "Partager le profil") {
+                        showSettingsPrivacySheet = false
+                        showShareProfileSheet = true
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+                    SettingsCategoryHeader("Visibilité")
+                    SettingsToggleItem(Icons.Default.Lock, "Compte privé", isPrivateAccount) {
+                        isPrivateAccount = it
+                        Toast.makeText(context, if (it) "Compte passé en mode Privé" else "Compte public", Toast.LENGTH_SHORT).show()
+                    }
+                    SettingsRowItem(Icons.Default.Block, "Comptes bloqués") {
+                        Toast.makeText(context, "Aucun compte bloqué", Toast.LENGTH_SHORT).show()
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+                    SettingsCategoryHeader("Interactions")
+                    SettingsRowItem(Icons.Default.Comment, "Commentaires") { Toast.makeText(context, "Autorisations de commentaires", Toast.LENGTH_SHORT).show() }
+                    SettingsRowItem(Icons.Default.AlternateEmail, "Mentions") { Toast.makeText(context, "Mentions & Identifications", Toast.LENGTH_SHORT).show() }
+                    SettingsRowItem(Icons.Default.Send, "Messages directs") { Toast.makeText(context, "Paramètres de messagerie", Toast.LENGTH_SHORT).show() }
+                    SettingsRowItem(Icons.Default.Replay, "Réutilisation du contenu") { Toast.makeText(context, "Duo et collage autorisés", Toast.LENGTH_SHORT).show() }
+                    SettingsToggleItem(Icons.Default.Share, "Afficher le profil lors du partage de liens", showProfileVisits) { showProfileVisits = it }
+                    SettingsToggleItem(Icons.Default.CloudDownload, "Téléchargements", allowDownloads) { allowDownloads = it }
+                    SettingsRowItem(Icons.Default.FormatListBulleted, "Liste de suivis") {
+                        showSettingsPrivacySheet = false
+                        selectedTab = 4
+                    }
+                    SettingsRowItem(Icons.Default.Favorite, "Vidéos aimées") {
+                        showSettingsPrivacySheet = false
+                        selectedTab = 3
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+                    SettingsCategoryHeader("Cache et données mobiles")
+                    SettingsRowItem(Icons.Default.CloudDownload, "Vidéos hors ligne") {
+                        showSettingsPrivacySheet = false
+                        selectedTab = 2
+                    }
+                    SettingsRowItem(Icons.Default.DeleteSweep, "Libérer de l'espace") {
+                        Toast.makeText(context, "Espace libéré : 124 Mo de cache effacés", Toast.LENGTH_LONG).show()
+                    }
+                    SettingsToggleItem(Icons.Default.DataSaverOn, "Économiseur de données", dataSaverEnabled) { dataSaverEnabled = it }
+                    SettingsRowItem(Icons.Default.Wallpaper, "Fond d'écran") { Toast.makeText(context, "Fonds d'écran de l'application", Toast.LENGTH_SHORT).show() }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+                    SettingsCategoryHeader("Assistance et informations")
+                    SettingsRowItem(Icons.Default.Help, "Centre d'aide") { Toast.makeText(context, "Centre d'aide en ligne", Toast.LENGTH_SHORT).show() }
+                    SettingsRowItem(Icons.Default.Lock, "Centre de confidentialité") { Toast.makeText(context, "Charte de vie privée", Toast.LENGTH_SHORT).show() }
+                    SettingsRowItem(Icons.Default.Info, "Conditions et politiques") { Toast.makeText(context, "Conditions d'utilisation v46.3.3", Toast.LENGTH_SHORT).show() }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+                    SettingsCategoryHeader("Connexion")
+                    SettingsRowItem(Icons.Default.SwitchAccount, "Changer de compte") {
+                        showSettingsPrivacySheet = false
+                        showAccountSwitcher = true
+                    }
+                    SettingsRowItem(Icons.Default.ExitToApp, "Se déconnecter", isDestructive = true) {
+                        showSettingsPrivacySheet = false
+                        authViewModel.signOut()
+                        Toast.makeText(context, "Déconnexion effectuée", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showSettingsPrivacySheet = false }) { Text("Fermer") }
+            }
+        )
+    }
+
+    if (showFindFriendsSheet) {
+        var friendSearchQuery by remember { mutableStateOf("") }
+        var followedSet by remember { mutableStateOf(setOf<String>()) }
+        val sampleSuggested = remember {
+            listOf(
+                Triple("Soulking 👑", "06937610... • numéro WhatsApp", "soulking"),
+                Triple("Fadiratou Diallo", "Personne que tu pourrais connaître", "fadira"),
+                Triple("Oumar Sangaré", "Créateur sur Sentiers • 1.2k abonnés", "oumar"),
+                Triple("Aminata Traoré", "Amie d'ami(e)s", "aminata")
+            )
+        }
+
+        AlertDialog(
+            onDismissRequest = { showFindFriendsSheet = false },
+            title = {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Trouver des amis", fontWeight = FontWeight.Bold)
+                    IconButton(onClick = { showFindFriendsSheet = false }) {
+                        Icon(Icons.Default.Close, contentDescription = "Fermer")
+                    }
+                }
+            },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 500.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    OutlinedTextField(
+                        value = friendSearchQuery,
+                        onValueChange = { friendSearchQuery = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        placeholder = { Text("Rechercher par nom ou identifiant...") },
+                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp)
+                    )
+
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FindFriendTile(Icons.Default.QrCodeScanner, "Utiliser un code QR", "Affiche ou scanne les codes QR d'autres personnes") {
+                            showFindFriendsSheet = false
+                            showQrDialog = true
+                        }
+                        FindFriendTile(Icons.Default.PersonAdd, "Inviter des ami(e)s", "Partager ton profil pour permettre aux autres de te suivre") {
+                            showFindFriendsSheet = false
+                            showShareProfileSheet = true
+                        }
+                        FindFriendTile(Icons.Default.Contacts, "Trouver des contacts", "Synchronise ou trouve des contacts de ton répertoire") {
+                            Toast.makeText(context, "Recherche des contacts du répertoire...", Toast.LENGTH_SHORT).show()
+                        }
+                        FindFriendTile(Icons.Default.Public, "Trouver des amis Facebook", "Connecter votre compte pour trouver des amis") {
+                            Toast.makeText(context, "Recherche des amis Facebook...", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+
+                    Text("Comptes suggérés", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
+
+                    val filteredSuggested = sampleSuggested.filter {
+                        it.first.contains(friendSearchQuery, ignoreCase = true) || it.second.contains(friendSearchQuery, ignoreCase = true)
+                    }
+
+                    filteredSuggested.forEach { (name, info, id) ->
+                        val isFollowed = followedSet.contains(id)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f), RoundedCornerShape(12.dp))
+                                .padding(10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(44.dp)
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.primaryContainer),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(name.take(1), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                                }
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Column {
+                                    Text(name, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1)
+                                    Text(info, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.width(8.dp))
+
+                            Button(
+                                onClick = {
+                                    followedSet = if (isFollowed) followedSet - id else followedSet + id
+                                    Toast.makeText(context, if (!isFollowed) "Vous suivez maintenant $name" else "Abonnement retiré", Toast.LENGTH_SHORT).show()
+                                },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = if (isFollowed) MaterialTheme.colorScheme.surfaceVariant else Color(0xFFE53935)
+                                ),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                                modifier = Modifier.height(34.dp)
+                            ) {
+                                Text(if (isFollowed) "Abonné" else "Suivre", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (isFollowed) MaterialTheme.colorScheme.onSurfaceVariant else Color.White)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {}
+        )
+    }
+
+    if (showBalanceSheet) {
+        AlertDialog(
+            onDismissRequest = { showBalanceSheet = false },
+            title = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.AccountBalanceWallet, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Solde & Portefeuille", fontWeight = FontWeight.Bold)
+                }
+            },
+            text = {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            Text("Solde disponible", style = MaterialTheme.typography.labelMedium)
+                            Text("15,00 €", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text("1 500 Jetons / Pièces de soutien", style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Button(
+                            onClick = { Toast.makeText(context, "Rechargement du solde via paiement sécurisé...", Toast.LENGTH_SHORT).show() },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("Recharger")
+                        }
+                        OutlinedButton(
+                            onClick = { Toast.makeText(context, "Demande de retrait initiée...", Toast.LENGTH_SHORT).show() },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("Retirer")
+                        }
+                    }
+
+                    Text("Historique des transactions", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
+                    Text("• Dons reçus lors des Directs: +500 Jetons\n• Soutien au projet Sentiers: -200 Jetons", style = MaterialTheme.typography.bodySmall)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showBalanceSheet = false }) { Text("Fermer") }
+            }
+        )
+    }
+
+    if (showShareProfileSheet) {
+        AlertDialog(
+            onDismissRequest = { showShareProfileSheet = false },
+            title = { Text("Partager le profil", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Partagez votre profil avec vos amis et votre communauté.")
+                    OutlinedButton(
+                        onClick = {
+                            val sendIntent: android.content.Intent = android.content.Intent().apply {
+                                action = android.content.Intent.ACTION_SEND
+                                putExtra(android.content.Intent.EXTRA_TEXT, "Suivez $displayName sur Sentiers : https://sentiers.app/user/@${displayName.lowercase().replace(" ", "")}")
+                                type = "text/plain"
+                            }
+                            val shareIntent = android.content.Intent.createChooser(sendIntent, null)
+                            context.startActivity(shareIntent)
+                            showShareProfileSheet = false
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Envoyer le lien du profil")
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            showShareProfileSheet = false
+                            showQrDialog = true
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Default.QrCodeScanner, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Afficher mon Code QR")
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showShareProfileSheet = false }) { Text("Fermer") }
+            }
+        )
+    }
+
+    if (showActivityCenterSheet) {
+        AlertDialog(
+            onDismissRequest = { showActivityCenterSheet = false },
+            title = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.History, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Centre des activités", fontWeight = FontWeight.Bold)
+                }
+            },
+            text = {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.Movie, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column {
+                                Text("Vidéos vues", fontWeight = FontWeight.Bold)
+                                Text("${watchHistoryList.size} vidéos dans l'historique", style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.HourglassEmpty, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column {
+                                Text("Temps d'écran aujourd'hui", fontWeight = FontWeight.Bold)
+                                Text("42 minutes • Utilisation saine", style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.Comment, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column {
+                                Text("Historique des commentaires", fontWeight = FontWeight.Bold)
+                                Text("Gérer vos commentaires et réponses", style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showActivityCenterSheet = false }) { Text("Fermer") }
+            }
+        )
+    }
+
+    Scaffold(
+        topBar = {
+            @OptIn(ExperimentalMaterial3Api::class)
+            TopAppBar(
+                navigationIcon = {
+                    IconButton(onClick = { showFindFriendsSheet = true }) {
+                        Icon(Icons.Default.PersonAdd, contentDescription = "Trouver des amis")
+                    }
+                },
+                title = {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.clickable { showAccountSwitcher = true }
+                    ) {
+                        Text(displayName, fontWeight = FontWeight.Bold, maxLines = 1)
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Icon(
+                            imageVector = Icons.Default.KeyboardArrowDown,
+                            contentDescription = "Changer de compte",
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { Toast.makeText(context, "15 vues de profil récentes", Toast.LENGTH_SHORT).show() }) {
+                        BadgedBox(badge = { Badge { Text("15") } }) {
+                            Icon(Icons.Outlined.Visibility, contentDescription = "Vues du profil")
+                        }
+                    }
+                    IconButton(onClick = { showShareProfileSheet = true }) {
+                        Icon(Icons.Default.Share, contentDescription = "Partager le profil")
+                    }
+                    IconButton(onClick = { showOptionsMenuSheet = true }) {
+                        Icon(Icons.Default.Menu, contentDescription = "Menu 3 traits")
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background
+                )
+            )
+        },
+        containerColor = MaterialTheme.colorScheme.background
+    ) { paddingValues ->
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(paddingValues),
+            contentPadding = PaddingValues(bottom = 88.dp)
+        ) {
         // --- En-tête Profil ---
         item {
             val myVideosCount = firestoreVideos.count { it.author.equals(displayName, ignoreCase = true) || it.author.equals(displayEmail, ignoreCase = true) }
@@ -398,7 +1174,7 @@ fun ProfileScreen(
                             category = Video.CATEGORY_GENERAL,
                             views = (15..320).random(),
                             thumbnail = "https://picsum.photos/seed/$demoId/400/225",
-                            videoUrl = "https://storage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4",
+                            videoUrl = "https://www.w3schools.com/html/mov_bbb.mp4",
                             timestamp = System.currentTimeMillis()
                         )
                         val success = firestoreService.saveVideo(demoVideo)
@@ -673,7 +1449,10 @@ fun ProfileScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 16.dp, vertical = 6.dp)
-                                .clickable { onVideoClick(download.videoId) }
+                                .clickable { 
+                                    haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                                    onVideoClick(download.videoId) 
+                                }
                                 .testTag("downloaded_video_${download.videoId}"),
                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
                         ) {
@@ -804,7 +1583,10 @@ fun ProfileScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(horizontal = 16.dp, vertical = 6.dp)
-                                    .clickable { onVideoClick(video.id) },
+                                    .clickable { 
+                                        haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                                        onVideoClick(video.id) 
+                                    },
                                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
                             ) {
                                 Row(
@@ -864,6 +1646,107 @@ fun ProfileScreen(
                                             tint = MaterialTheme.colorScheme.primary
                                         )
                                     }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            "Créateurs suivis" -> {
+                item {
+                    Text(
+                        text = "Créateurs suivis (${subscriptions.size})",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+                    )
+                }
+                if (subscriptions.isEmpty()) {
+                    item {
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 16.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(24.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Icon(
+                                    Icons.Default.People,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(48.dp),
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Text(
+                                    text = "Aucun créateur suivi",
+                                    fontWeight = FontWeight.Bold,
+                                    style = MaterialTheme.typography.titleSmall
+                                )
+                                Text(
+                                    text = "Suivez des créateurs depuis le flux ou les lives pour recevoir leurs notifications et les retrouver ici.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.padding(top = 4.dp)
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    items(subscriptions, key = { it.creatorId }) { sub ->
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 6.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(16.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = sub.creatorName.take(1).uppercase(),
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(16.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = sub.creatorName,
+                                        fontWeight = FontWeight.Bold,
+                                        style = MaterialTheme.typography.titleSmall
+                                    )
+                                    Text(
+                                        text = "Notifications lives & vidéos activées",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Button(
+                                    onClick = {
+                                        fcmManager.toggleFollowCreator(sub.creatorId, sub.creatorName)
+                                        Toast.makeText(context, "${sub.creatorName} retiré des favoris", Toast.LENGTH_SHORT).show()
+                                    },
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = MaterialTheme.colorScheme.errorContainer,
+                                        contentColor = MaterialTheme.colorScheme.onErrorContainer
+                                    )
+                                ) {
+                                    Text("Ne plus suivre", fontSize = 11.sp)
                                 }
                             }
                         }
@@ -939,7 +1822,10 @@ fun ProfileScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 16.dp, vertical = 6.dp)
-                                .clickable { onVideoClick(video.id) },
+                                .clickable { 
+                                    haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                                    onVideoClick(video.id) 
+                                },
                             elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
                         ) {
                             Row(
@@ -1190,6 +2076,148 @@ fun ProfileScreen(
                     }
                 }
             }
+            "Suivi Spirituel" -> {
+                item {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column {
+                            Text(
+                                text = "Temps de Méditation & Lecture Spirituelle",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            val totalMin = practiceLogs.sumOf { it.durationMinutes }
+                            Text(
+                                text = "Total accumulé : $totalMin min (${practiceLogs.size} sessions)",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Button(
+                            onClick = { showAddPracticeDialog = true },
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                            modifier = Modifier.testTag("add_practice_log_profile_button")
+                        ) {
+                            Icon(Icons.Default.Add, null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Ajouter")
+                        }
+                    }
+                }
+
+                if (practiceLogs.isEmpty()) {
+                    item {
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 24.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(24.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Icon(
+                                    Icons.Default.SelfImprovement,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(48.dp),
+                                    tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)
+                                )
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Text(
+                                    text = "Aucune session enregistrée",
+                                    fontWeight = FontWeight.Bold,
+                                    style = MaterialTheme.typography.titleSmall
+                                )
+                                Text(
+                                    text = "Suivez votre temps quotidien de méditation et de lecture spirituelle.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    items(practiceLogs, key = { it.id }) { log ->
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 6.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(14.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                val (icon, badgeColor) = when (log.practiceType) {
+                                    com.example.data.model.SpiritualPracticeLog.PRACTICE_TYPE_READING -> Icons.Default.MenuBook to Color(0xFF009688)
+                                    com.example.data.model.SpiritualPracticeLog.PRACTICE_TYPE_PRAYER -> Icons.Default.AutoAwesome to Color(0xFF9C27B0)
+                                    com.example.data.model.SpiritualPracticeLog.PRACTICE_TYPE_STUDY -> Icons.Default.Book to Color(0xFF3F51B5)
+                                    else -> Icons.Default.SelfImprovement to MaterialTheme.colorScheme.primary
+                                }
+
+                                Box(
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(badgeColor.copy(alpha = 0.15f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(icon, contentDescription = null, tint = badgeColor, modifier = Modifier.size(20.dp))
+                                }
+
+                                Spacer(modifier = Modifier.width(12.dp))
+
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = log.titleOrTopic.ifBlank { log.practiceType },
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 14.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = "${log.practiceType} • ${log.durationMinutes} min • ${log.dateString}",
+                                        fontSize = 11.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    if (log.notes.isNotBlank()) {
+                                        Text(
+                                            text = log.notes,
+                                            fontSize = 12.sp,
+                                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f),
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.padding(top = 2.dp)
+                                        )
+                                    }
+                                }
+
+                                IconButton(onClick = { viewModel.deleteSpiritualPracticeLog(log.id) }) {
+                                    Icon(
+                                        Icons.Default.Delete,
+                                        contentDescription = "Supprimer",
+                                        tint = MaterialTheme.colorScheme.error.copy(alpha = 0.7f),
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
             "Soutien & Dons" -> {
                 item {
                     Column(
@@ -1386,35 +2414,33 @@ fun ProfileScreen(
             }
             "Apparence" -> {
                 item {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Text("Thème", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-                        Spacer(modifier = Modifier.height(16.dp))
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp)
+                    ) {
+                        Text(
+                            text = "Expérience Visuelle",
+                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = "Adaptez l'affichage de l'application à vos moments de recueillement et de lecture, en journée ou pendant vos méditations nocturnes.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(modifier = Modifier.height(20.dp))
                         
                         val themeMode by viewModel.themeMode.collectAsState()
                         
-                        ThemeMode.values().forEach { mode ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { viewModel.setThemeMode(mode) }
-                                    .padding(vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                RadioButton(
-                                    selected = themeMode == mode,
-                                    onClick = { viewModel.setThemeMode(mode) }
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = when(mode) {
-                                        ThemeMode.SYSTEM -> "Système"
-                                        ThemeMode.LIGHT -> "Clair"
-                                        ThemeMode.DARK -> "Sombre"
-                                    },
-                                    style = MaterialTheme.typography.bodyLarge
-                                )
+                        ThemeSelector(
+                            currentTheme = themeMode,
+                            onThemeSelected = { newMode ->
+                                viewModel.setThemeMode(newMode)
                             }
-                        }
+                        )
                     }
                 }
             }
@@ -1438,6 +2464,7 @@ fun ProfileScreen(
                 }
             }
         }
+    }
     }
 
     if (showAddJournalDialog) {
@@ -1486,6 +2513,88 @@ fun ProfileScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showAddJournalDialog = false }) {
+                    Text("Annuler")
+                }
+            }
+        )
+    }
+
+    if (showAddPracticeDialog) {
+        var practiceType by remember { mutableStateOf(com.example.data.model.SpiritualPracticeLog.PRACTICE_TYPE_MEDITATION) }
+        var durationText by remember { mutableStateOf("15") }
+        var titleText by remember { mutableStateOf("") }
+        var notesText by remember { mutableStateOf("") }
+
+        val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
+        val todayStr = sdf.format(Date())
+
+        AlertDialog(
+            onDismissRequest = { showAddPracticeDialog = false },
+            title = { Text("Ajouter du temps de pratique", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Type de pratique :", fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(
+                            com.example.data.model.SpiritualPracticeLog.PRACTICE_TYPE_MEDITATION,
+                            com.example.data.model.SpiritualPracticeLog.PRACTICE_TYPE_READING,
+                            com.example.data.model.SpiritualPracticeLog.PRACTICE_TYPE_PRAYER
+                        ).forEach { type ->
+                            FilterChip(
+                                selected = type == practiceType,
+                                onClick = { practiceType = type },
+                                label = { Text(type, fontSize = 10.sp) }
+                            )
+                        }
+                    }
+
+                    OutlinedTextField(
+                        value = durationText,
+                        onValueChange = { durationText = it.filter { c -> c.isDigit() } },
+                        label = { Text("Durée (minutes)") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = titleText,
+                        onValueChange = { titleText = it },
+                        label = { Text("Titre / Sujet de la session") },
+                        placeholder = { Text("Ex: Méditation guidée, Évangile du jour...") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = notesText,
+                        onValueChange = { notesText = it },
+                        label = { Text("Notes personnelles (optionnel)") },
+                        modifier = Modifier.fillMaxWidth(),
+                        maxLines = 3
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val duration = durationText.toIntOrNull() ?: 15
+                        val log = com.example.data.model.SpiritualPracticeLog(
+                            practiceType = practiceType,
+                            durationMinutes = duration,
+                            dateString = todayStr,
+                            titleOrTopic = titleText.ifBlank { "$practiceType ($duration min)" },
+                            notes = notesText,
+                            timestamp = System.currentTimeMillis()
+                        )
+                        viewModel.saveSpiritualPracticeLog(log) {
+                            showAddPracticeDialog = false
+                            Toast.makeText(context, "Session enregistrée avec succès !", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                ) {
+                    Text("Enregistrer")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showAddPracticeDialog = false }) {
                     Text("Annuler")
                 }
             }
@@ -1894,10 +3003,14 @@ fun FirestoreVideoItemCard(
     video: Video,
     onVideoClick: () -> Unit
 ) {
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onVideoClick() }
+            .clickable { 
+                haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                onVideoClick() 
+            }
             .padding(bottom = 16.dp)
     ) {
         // Miniature Vidéo (16:9)
@@ -2387,4 +3500,128 @@ fun ScheduleLiveDialog(
             TextButton(onClick = onDismiss) { Text("Annuler") }
         }
     )
+}
+
+@Composable
+fun OptionMenuItemRow(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onClick() }
+            .padding(vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
+        Spacer(modifier = Modifier.width(14.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(title, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            Text(subtitle, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Icon(Icons.Default.ChevronRight, contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f))
+    }
+}
+
+@Composable
+fun SettingsCategoryHeader(title: String) {
+    Text(
+        text = title,
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.primary,
+        fontWeight = FontWeight.Bold,
+        modifier = Modifier.padding(vertical = 4.dp)
+    )
+}
+
+@Composable
+fun SettingsRowItem(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    isDestructive: Boolean = false,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onClick() }
+            .padding(vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            icon,
+            contentDescription = null,
+            tint = if (isDestructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(20.dp)
+        )
+        Spacer(modifier = Modifier.width(14.dp))
+        Text(
+            title,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 14.sp,
+            color = if (isDestructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f)
+        )
+        Icon(Icons.Default.ChevronRight, contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f))
+    }
+}
+
+@Composable
+fun SettingsToggleItem(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+        Spacer(modifier = Modifier.width(14.dp))
+        Text(title, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, modifier = Modifier.weight(1f))
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange
+        )
+    }
+}
+
+@Composable
+fun FindFriendTile(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
+            .clickable { onClick() }
+            .padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.primaryContainer),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
+        }
+        Spacer(modifier = Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(title, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            Text(subtitle, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Icon(Icons.Default.ChevronRight, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f))
+    }
 }

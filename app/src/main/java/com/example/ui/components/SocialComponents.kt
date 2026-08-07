@@ -80,17 +80,64 @@ fun PostCard(post: Post, onClick: () -> Unit, onLike: () -> Unit, onReport: () -
             
             Spacer(modifier = Modifier.height(12.dp))
             
-            Text(post.text, style = MaterialTheme.typography.bodyLarge)
-            
-            if (post.imageUrl != null) {
-                Spacer(modifier = Modifier.height(12.dp))
-                Box(
+            // Si la publication est une carte d'image de texte (TextImageCard) ou contient un style de carte
+            val cardBgColor = when {
+                post.category.startsWith("TextImageCard_pink") || post.imageUrl?.contains("pink") == true -> Color(0xFFFFF0F3)
+                post.category.startsWith("TextImageCard_cream") || post.imageUrl?.contains("cream") == true -> Color(0xFFFAF7F0)
+                post.category.startsWith("TextImageCard_sky") || post.imageUrl?.contains("sky") == true -> Color(0xFFF0F9FF)
+                post.category.startsWith("TextImageCard_sage") || post.imageUrl?.contains("sage") == true -> Color(0xFFF0FDF4)
+                post.category.startsWith("TextImageCard_dark") || post.imageUrl?.contains("dark") == true -> Color(0xFF18181B)
+                post.category.startsWith("TextImageCard") || post.imageUrl?.contains("text_card") == true -> Color(0xFFFFFFFF)
+                else -> null
+            }
+
+            val cardTextColor = if (cardBgColor == Color(0xFF18181B)) Color(0xFFF4F4F5) else Color(0xFF1F2937)
+            val cardAccentColor = if (cardBgColor == Color(0xFF18181B)) Color(0xFFD4A24C) else Color(0xFFE11D48)
+
+            if (cardBgColor != null) {
+                Surface(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(200.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant)
-                )
+                        .padding(vertical = 4.dp),
+                    shape = RoundedCornerShape(18.dp),
+                    color = cardBgColor,
+                    shadowElevation = 3.dp
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(20.dp),
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .width(4.dp)
+                                .height(28.dp)
+                                .background(cardAccentColor, RoundedCornerShape(2.dp))
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Text(
+                            text = post.text,
+                            color = cardTextColor,
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Medium,
+                            lineHeight = 26.sp
+                        )
+                    }
+                }
+            } else {
+                Text(post.text, style = MaterialTheme.typography.bodyLarge)
+                
+                if (post.imageUrl != null) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(200.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                    )
+                }
             }
             
             Spacer(modifier = Modifier.height(16.dp))

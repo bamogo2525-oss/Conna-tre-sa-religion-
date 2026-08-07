@@ -149,6 +149,20 @@ fun LiveScreen(viewModel: MainViewModel, onBack: () -> Unit) {
     var newModeratorNameInput by remember { mutableStateOf("") }
     var newBannedNameInput by remember { mutableStateOf("") }
 
+    // TikTok Live Setup Enhancement States
+    var showTopicDialog by remember { mutableStateOf(false) }
+    var liveTopic by remember { mutableStateOf("Étude biblique & Partage d'espérance") }
+    var showGoalDialog by remember { mutableStateOf(false) }
+    var liveGoal by remember { mutableStateOf("1000 spectateurs en direct") }
+    var showBeautyDialog by remember { mutableStateOf(false) }
+    var beautyLevel by remember { mutableFloatStateOf(0.7f) }
+    var showEffectsDialog by remember { mutableStateOf(false) }
+    var showSettingsDialog by remember { mutableStateOf(false) }
+    var showPollDialog by remember { mutableStateOf(false) }
+    var pollQuestionText by remember { mutableStateOf("Quel sujet de prière souhaitez-vous aborder aujourd'hui ?") }
+    var showPromoteDialog by remember { mutableStateOf(false) }
+    var showEditTitleDialog by remember { mutableStateOf(false) }
+
     // Moderation UI Sheets & Dialogs
     var showModerationPanelSheet by remember { mutableStateOf(false) }
     var selectedMessageForModeration by remember { mutableStateOf<LiveChatMessageData?>(null) }
@@ -783,103 +797,270 @@ fun LiveScreen(viewModel: MainViewModel, onBack: () -> Unit) {
             }
         }
 
-        // MODE 1: BROADCAST SETUP SCREEN (Studio Avant-Live)
+        // MODE 1: BROADCAST SETUP SCREEN (TikTok Style Studio Avant-Live)
         if (mode == "broadcast_setup") {
-            Card(
+            Box(
                 modifier = Modifier
-                    .align(Alignment.Center)
-                    .fillMaxWidth(0.9f)
-                    .padding(16.dp),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF1E1E24)),
-                shape = RoundedCornerShape(24.dp),
-                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.15f))
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.5f))
+                    .padding(16.dp)
             ) {
-                Column(modifier = Modifier.padding(20.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                // Top Bar with Close, Title & Modifier Badge
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 80.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(
+                        onClick = { mode = "watch" },
+                        modifier = Modifier.background(Color.Black.copy(alpha = 0.6f), CircleShape)
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.LiveTv, contentDescription = null, tint = Color(0xFFE63946))
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("Studio Live Direct", color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        }
-                        Surface(shape = CircleShape, color = Color(0xFF25D366).copy(alpha = 0.2f)) {
-                            Text("Caméra Prête", color = Color(0xFF25D366), fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
+                        Icon(Icons.Default.Close, contentDescription = "Fermer", tint = Color.White)
+                    }
+
+                    // Live title & edit badge
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = Color.Black.copy(alpha = 0.6f),
+                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.2f)),
+                        modifier = Modifier.clickable { showEditTitleDialog = true }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(Color(0xFFE63946)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(Icons.Default.LiveTv, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+                            }
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Column {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text("live", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Icon(Icons.Default.Edit, contentDescription = "Modifier", tint = Color.White.copy(alpha = 0.8f), modifier = Modifier.size(12.dp))
+                                }
+                                Text("Modifier", color = Color.White.copy(alpha = 0.7f), fontSize = 10.sp)
+                            }
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(16.dp))
+                    IconButton(
+                        onClick = { showSettingsDialog = true },
+                        modifier = Modifier.background(Color.Black.copy(alpha = 0.6f), CircleShape)
+                    ) {
+                        Icon(Icons.Default.Search, contentDescription = "Recherche", tint = Color.White)
+                    }
+                }
 
-                    Text("Titre de votre direct vidéo :", color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp)
-                    Spacer(modifier = Modifier.height(6.dp))
-                    OutlinedTextField(
-                        value = liveTitle,
-                        onValueChange = { liveTitle = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedTextColor = Color.White,
-                            unfocusedTextColor = Color.White,
-                            focusedBorderColor = Color(0xFFE63946),
-                            unfocusedBorderColor = Color.White.copy(alpha = 0.2f)
-                        ),
-                        shape = RoundedCornerShape(12.dp)
-                    )
-
-                    Spacer(modifier = Modifier.height(14.dp))
-
-                    Text("Catégorie spirituelle :", color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp)
-                    Spacer(modifier = Modifier.height(6.dp))
+                // Two action buttons: Ajouter un sujet & Ajouter un objectif
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .align(Alignment.TopCenter)
+                        .padding(top = 150.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.Center
                     ) {
-                        listOf("Enseignement", "Louange", "Prière").forEach { cat ->
-                            FilterChip(
-                                selected = selectedCategory == cat,
-                                onClick = { selectedCategory = cat },
-                                label = { Text(cat, fontSize = 11.sp) },
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = Color(0xFFE63946),
-                                    selectedLabelColor = Color.White
+                        Surface(
+                            shape = RoundedCornerShape(20.dp),
+                            color = Color.Black.copy(alpha = 0.65f),
+                            border = BorderStroke(1.dp, Color(0xFFFFB703).copy(alpha = 0.5f)),
+                            modifier = Modifier.clickable { showTopicDialog = true }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text("🌟", fontSize = 14.sp)
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = if (liveTopic.length > 22) liveTopic.take(20) + "..." else liveTopic,
+                                    color = Color(0xFFFFB703),
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold
                                 )
+                            }
+                        }
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Surface(
+                            shape = RoundedCornerShape(20.dp),
+                            color = Color.Black.copy(alpha = 0.65f),
+                            border = BorderStroke(1.dp, Color(0xFF25D366).copy(alpha = 0.5f)),
+                            modifier = Modifier.clickable { showGoalDialog = true }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text("🎯", fontSize = 14.sp)
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = if (liveGoal.length > 20) liveGoal.take(18) + "..." else liveGoal,
+                                    color = Color(0xFF25D366),
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Grid of Features & Options (TikTok Live Style)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .align(Alignment.Center)
+                        .padding(horizontal = 12.dp, vertical = 40.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    // Row 1: Retourner, Embellir, Effets, Paramètres, Réduire
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceAround
+                    ) {
+                        SetupFeatureItem(
+                            icon = Icons.Default.Cameraswitch,
+                            label = "Retourner",
+                            onClick = { isFrontCam = !isFrontCam; moderationToastMessage = if (isFrontCam) "Caméra avant activée" else "Caméra arrière activée" }
+                        )
+                        SetupFeatureItem(
+                            icon = Icons.Default.AutoFixHigh,
+                            label = "Embellir",
+                            onClick = { showBeautyDialog = true }
+                        )
+                        SetupFeatureItem(
+                            icon = Icons.Default.Mood,
+                            label = "Effets",
+                            onClick = { showEffectsDialog = true }
+                        )
+                        SetupFeatureItem(
+                            icon = Icons.Default.Settings,
+                            label = "Paramètres",
+                            onClick = { showSettingsDialog = true }
+                        )
+                        SetupFeatureItem(
+                            icon = Icons.Default.AspectRatio,
+                            label = "Réduire",
+                            onClick = { moderationToastMessage = "Mode plein écran adapté" }
+                        )
+                    }
+
+                    // Row 2: Tableaux, Partager, Centre Live, Activités, Abonnements
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceAround
+                    ) {
+                        SetupFeatureItem(
+                            icon = Icons.Default.Dashboard,
+                            label = "Tableaux",
+                            onClick = { moderationToastMessage = "Tableau d'étude & versets épinglés" }
+                        )
+                        SetupFeatureItem(
+                            icon = Icons.Default.Share,
+                            label = "Partager",
+                            onClick = { showShareSheet = true }
+                        )
+                        SetupFeatureItem(
+                            icon = Icons.Default.Analytics,
+                            label = "Centre Live",
+                            onClick = { showModerationPanelSheet = true }
+                        )
+                        SetupFeatureItem(
+                            icon = Icons.Default.LocalActivity,
+                            label = "Activités",
+                            onClick = { showPollDialog = true }
+                        )
+                        SetupFeatureItem(
+                            icon = Icons.Default.CardMembership,
+                            label = "Abonnements",
+                            onClick = { moderationToastMessage = "Mode abonnés activé pour la communauté" }
+                        )
+                    }
+
+                    // Row 3: Prospects, Sondage, Promouvoir
+                    Row(
+                        modifier = Modifier.fillMaxWidth(0.7f)
+                            .align(Alignment.CenterHorizontally),
+                        horizontalArrangement = Arrangement.SpaceAround
+                    ) {
+                        SetupFeatureItem(
+                            icon = Icons.Default.PersonSearch,
+                            label = "Prospects",
+                            onClick = { showSpectatorsSheet = true }
+                        )
+                        SetupFeatureItem(
+                            icon = Icons.Default.Poll,
+                            label = "Sondage",
+                            onClick = { showPollDialog = true }
+                        )
+                        SetupFeatureItem(
+                            icon = Icons.Default.Campaign,
+                            label = "Promouvoir",
+                            onClick = { showPromoteDialog = true }
+                        )
+                    }
+                }
+
+                // Bottom CTA Button: "Démarrer le LIVE" & Device Camera Indicator
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 32.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Button(
+                        onClick = {
+                            mode = "broadcasting"
+                            isLiveActive = true
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth(0.85f)
+                            .height(54.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE63946)),
+                        shape = RoundedCornerShape(28.dp),
+                        elevation = ButtonDefaults.buttonElevation(defaultElevation = 8.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.Videocam, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Text(
+                                "Démarrer le LIVE",
+                                color = Color.White,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold
                             )
                         }
                     }
 
                     Spacer(modifier = Modifier.height(14.dp))
 
-                    // Camera controls setup
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceAround
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(Color.Black.copy(alpha = 0.5f))
+                            .padding(horizontal = 14.dp, vertical = 6.dp)
                     ) {
-                        IconButton(onClick = { isFrontCam = !isFrontCam }) {
-                            Icon(Icons.Default.Cameraswitch, contentDescription = "Changer caméra", tint = Color.White)
-                        }
-                        IconButton(onClick = { isMuted = !isMuted }) {
-                            Icon(if (isMuted) Icons.Default.MicOff else Icons.Default.Mic, contentDescription = "Micro", tint = if (isMuted) Color.Red else Color.White)
-                        }
-                        IconButton(onClick = { isFlashOn = !isFlashOn }) {
-                            Icon(if (isFlashOn) Icons.Default.FlashOn else Icons.Default.FlashOff, contentDescription = "Flash", tint = if (isFlashOn) Color.Yellow else Color.White)
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(20.dp))
-
-                    Button(
-                        onClick = {
-                            mode = "broadcasting"
-                            isLiveActive = true
-                        },
-                        modifier = Modifier.fillMaxWidth().height(48.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE63946)),
-                        shape = RoundedCornerShape(14.dp)
-                    ) {
-                        Icon(Icons.Default.Videocam, contentDescription = null, tint = Color.White)
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("DÉMARRER LE LIVE VIDÉO", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                        Icon(Icons.Default.PhotoCamera, contentDescription = null, tint = Color.White.copy(alpha = 0.8f), modifier = Modifier.size(14.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            "Appareil photo de l'appareil",
+                            color = Color.White.copy(alpha = 0.9f),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium
+                        )
                     }
                 }
             }
@@ -2563,6 +2744,198 @@ fun LiveScreen(viewModel: MainViewModel, onBack: () -> Unit) {
                 }
             )
         }
+
+        // TIKTOK LIVE SETUP INTERACTIVE DIALOGS
+        if (showEditTitleDialog) {
+            AlertDialog(
+                onDismissRequest = { showEditTitleDialog = false },
+                title = { Text("Titre du Live", fontWeight = FontWeight.Bold) },
+                text = {
+                    Column {
+                        Text("Définissez un titre attrayant pour la communauté :", fontSize = 12.sp)
+                        Spacer(modifier = Modifier.height(8.dp))
+                        OutlinedTextField(
+                            value = liveTitle,
+                            onValueChange = { liveTitle = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true
+                        )
+                    }
+                },
+                confirmButton = {
+                    Button(onClick = { showEditTitleDialog = false }) { Text("Valider") }
+                }
+            )
+        }
+
+        if (showTopicDialog) {
+            AlertDialog(
+                onDismissRequest = { showTopicDialog = false },
+                title = { Text("Ajouter un sujet", fontWeight = FontWeight.Bold) },
+                text = {
+                    Column {
+                        Text("Quel est le sujet principal de votre diffusion direct ?", fontSize = 12.sp)
+                        Spacer(modifier = Modifier.height(8.dp))
+                        OutlinedTextField(
+                            value = liveTopic,
+                            onValueChange = { liveTopic = it },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                },
+                confirmButton = {
+                    Button(onClick = { showTopicDialog = false }) { Text("Enregistrer") }
+                }
+            )
+        }
+
+        if (showGoalDialog) {
+            AlertDialog(
+                onDismissRequest = { showGoalDialog = false },
+                title = { Text("Ajouter un objectif Live", fontWeight = FontWeight.Bold) },
+                text = {
+                    Column {
+                        Text("Définissez l'objectif de spectateurs ou de dons :", fontSize = 12.sp)
+                        Spacer(modifier = Modifier.height(8.dp))
+                        OutlinedTextField(
+                            value = liveGoal,
+                            onValueChange = { liveGoal = it },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                },
+                confirmButton = {
+                    Button(onClick = { showGoalDialog = false }) { Text("Fixer l'objectif") }
+                }
+            )
+        }
+
+        if (showBeautyDialog) {
+            AlertDialog(
+                onDismissRequest = { showBeautyDialog = false },
+                title = { Text("Filtres & Embellissement ✦", fontWeight = FontWeight.Bold) },
+                text = {
+                    Column {
+                        Text("Niveau de lissage et clarté du visage : ${(beautyLevel * 100).toInt()}%", fontSize = 12.sp)
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Slider(
+                            value = beautyLevel,
+                            onValueChange = { beautyLevel = it },
+                            valueRange = 0f..1f
+                        )
+                    }
+                },
+                confirmButton = {
+                    Button(onClick = { showBeautyDialog = false; moderationToastMessage = "Filtres visuels appliqués" }) { Text("Appliquer") }
+                }
+            )
+        }
+
+        if (showEffectsDialog) {
+            AlertDialog(
+                onDismissRequest = { showEffectsDialog = false },
+                title = { Text("Effets & Arrière-plans 🎭", fontWeight = FontWeight.Bold) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Choisissez un effet visuel ou fond virtuel :", fontSize = 12.sp)
+                        listOf("Lumière céleste ✝️", "Fond Temple & Autel 🏛️", "Filtre Douceur 🌸", "Aura Dorée ✨").forEach { eff ->
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        showEffectsDialog = false
+                                        moderationToastMessage = "Effet '$eff' sélectionné"
+                                    }
+                            ) {
+                                Text(eff, modifier = Modifier.padding(12.dp), fontWeight = FontWeight.Medium)
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { showEffectsDialog = false }) { Text("Fermer") }
+                }
+            )
+        }
+
+        if (showSettingsDialog) {
+            AlertDialog(
+                onDismissRequest = { showSettingsDialog = false },
+                title = { Text("Paramètres du Live Direct", fontWeight = FontWeight.Bold) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("Autoriser les commentaires")
+                            Checkbox(checked = true, onCheckedChange = {})
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("Mode Abonnés uniquement")
+                            Checkbox(checked = false, onCheckedChange = {})
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("Filtre anti-spam auto")
+                            Checkbox(checked = true, onCheckedChange = {})
+                        }
+                    }
+                },
+                confirmButton = {
+                    Button(onClick = { showSettingsDialog = false; moderationToastMessage = "Paramètres du Live mis à jour" }) { Text("Enregistrer") }
+                }
+            )
+        }
+
+        if (showPollDialog) {
+            AlertDialog(
+                onDismissRequest = { showPollDialog = false },
+                title = { Text("Sondage en Direct 📊", fontWeight = FontWeight.Bold) },
+                text = {
+                    Column {
+                        Text("Posez une question en temps réel aux spectateurs :", fontSize = 12.sp)
+                        Spacer(modifier = Modifier.height(8.dp))
+                        OutlinedTextField(
+                            value = pollQuestionText,
+                            onValueChange = { pollQuestionText = it },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                },
+                confirmButton = {
+                    Button(onClick = { showPollDialog = false; moderationToastMessage = "Sondage lancé !" }) { Text("Lancer le sondage") }
+                }
+            )
+        }
+
+        if (showPromoteDialog) {
+            AlertDialog(
+                onDismissRequest = { showPromoteDialog = false },
+                title = { Text("Promouvoir le Live 🚀", fontWeight = FontWeight.Bold) },
+                text = {
+                    Column {
+                        Text("Augmentez la visibilité de votre direct auprès des fidèles et passionnés.", fontSize = 12.sp)
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text("• Envoi de notification push aux abonnés", fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
+                        Text("• Mettre en avant dans la page Explorer", fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
+                    }
+                },
+                confirmButton = {
+                    Button(onClick = { showPromoteDialog = false; moderationToastMessage = "Promotion du live activée !" }) { Text("Activer la promotion") }
+                }
+            )
+        }
     }
 }
 
@@ -2665,6 +3038,39 @@ fun LiveChatMessageRow(
                 }
             }
         }
+    }
+}
+
+@Composable
+fun SetupFeatureItem(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    onClick: () -> Unit
+) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .clickable(onClick = onClick)
+            .padding(4.dp)
+    ) {
+        Surface(
+            shape = CircleShape,
+            color = Color.Black.copy(alpha = 0.6f),
+            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.25f)),
+            modifier = Modifier.size(50.dp)
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(imageVector = icon, contentDescription = label, tint = Color.White, modifier = Modifier.size(24.dp))
+            }
+        }
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = label,
+            color = Color.White,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1
+        )
     }
 }
 

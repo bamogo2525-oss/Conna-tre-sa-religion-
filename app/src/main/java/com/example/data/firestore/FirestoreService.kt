@@ -53,12 +53,14 @@ class FirestoreService {
 
     fun observeUsers(): Flow<List<User>> = callbackFlow {
         val collection = usersCollection ?: run {
+            trySend(emptyList())
             close()
             return@callbackFlow
         }
         val subscription = collection.addSnapshotListener { snapshot, error ->
             if (error != null) {
-                Log.e("FirestoreService", "Erreur observeUsers", error)
+                Log.w("FirestoreService", "observeUsers non disponible (${error.message})")
+                trySend(emptyList())
                 close()
                 return@addSnapshotListener
             }
@@ -80,7 +82,7 @@ class FirestoreService {
             }
             true
         } catch (e: Exception) {
-            Log.e("FirestoreService", "Erreur lors de la sauvegarde de la vidéo", e)
+            Log.w("FirestoreService", "saveVideo non disponible (${e.message})")
             false
         }
     }
@@ -91,13 +93,14 @@ class FirestoreService {
             val snapshot = collection.orderBy("timestamp", Query.Direction.DESCENDING).get().await()
             snapshot.toObjects(Video::class.java)
         } catch (e: Exception) {
-            Log.e("FirestoreService", "Erreur lors de la récupération des vidéos", e)
+            Log.w("FirestoreService", "fetchVideos non disponible (${e.message})")
             emptyList()
         }
     }
 
     fun observeVideos(): Flow<List<Video>> = callbackFlow {
         val collection = videosCollection ?: run {
+            trySend(emptyList())
             close()
             return@callbackFlow
         }
@@ -105,7 +108,8 @@ class FirestoreService {
             .orderBy("timestamp", Query.Direction.DESCENDING)
             .addSnapshotListener { snapshot, error ->
                 if (error != null) {
-                    Log.e("FirestoreService", "Erreur observeVideos", error)
+                    Log.w("FirestoreService", "observeVideos non disponible (${error.message})")
+                    trySend(emptyList())
                     close()
                     return@addSnapshotListener
                 }
@@ -117,6 +121,7 @@ class FirestoreService {
 
     fun observeUserVideos(authorName: String): Flow<List<Video>> = callbackFlow {
         val collection = videosCollection ?: run {
+            trySend(emptyList())
             close()
             return@callbackFlow
         }
@@ -124,7 +129,8 @@ class FirestoreService {
             .whereEqualTo("author", authorName)
             .addSnapshotListener { snapshot, error ->
                 if (error != null) {
-                    Log.e("FirestoreService", "Erreur observeUserVideos", error)
+                    Log.w("FirestoreService", "observeUserVideos non disponible (${error.message})")
+                    trySend(emptyList())
                     close()
                     return@addSnapshotListener
                 }

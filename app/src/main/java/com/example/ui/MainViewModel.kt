@@ -15,6 +15,9 @@ import com.example.data.model.WatchHistory
 import com.example.data.model.OfflineVideo
 import com.example.data.model.FavoriteVideo
 import com.example.data.model.Comment
+import com.example.data.model.ForumCategory
+import com.example.data.model.ForumThread
+import com.example.data.model.ForumReply
 import com.example.ui.filter.FilterState
 import com.example.ui.filter.toSavedFilter
 import com.example.service.TranscriptionService
@@ -109,6 +112,40 @@ class MainViewModel(private val repository: SentiersRepository) : ViewModel() {
 
     val favoriteVideos: StateFlow<List<FavoriteVideo>> = repository.allFavoriteVideos
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val studioDrafts: StateFlow<List<com.example.data.model.StudioDraft>> = repository.studioDrafts
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val spiritualPracticeLogs: StateFlow<List<com.example.data.model.SpiritualPracticeLog>> = repository.allSpiritualPracticeLogs
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    fun saveDraft(draft: com.example.data.model.StudioDraft, onComplete: () -> Unit = {}) {
+        viewModelScope.launch {
+            repository.saveStudioDraft(draft)
+            onComplete()
+        }
+    }
+
+    fun deleteDraft(draftId: String, onComplete: () -> Unit = {}) {
+        viewModelScope.launch {
+            repository.deleteStudioDraft(draftId)
+            onComplete()
+        }
+    }
+
+    fun saveSpiritualPracticeLog(log: com.example.data.model.SpiritualPracticeLog, onComplete: () -> Unit = {}) {
+        viewModelScope.launch {
+            repository.insertSpiritualPracticeLog(log)
+            onComplete()
+        }
+    }
+
+    fun deleteSpiritualPracticeLog(logId: String, onComplete: () -> Unit = {}) {
+        viewModelScope.launch {
+            repository.deleteSpiritualPracticeLog(logId)
+            onComplete()
+        }
+    }
 
     private val _journalEntries = MutableStateFlow<List<SpiritualJournalEntry>>(
         listOf(
@@ -289,6 +326,310 @@ class MainViewModel(private val repository: SentiersRepository) : ViewModel() {
                 live
             }
         }
+    }
+
+    // FORUM STATE MANAGEMENT
+    private val _isModeratorMode = MutableStateFlow(true)
+    val isModeratorMode = _isModeratorMode.asStateFlow()
+
+    fun toggleModeratorMode() {
+        _isModeratorMode.value = !_isModeratorMode.value
+    }
+
+    private val _forumCategories = MutableStateFlow<List<ForumCategory>>(
+        listOf(
+            ForumCategory("cat_interfaith", "Dialogue & Œcuménisme", "Échanges fraternels et réflexions croisées entre traditions", "Groups", null, "#8B5CF6", 14, 86, false),
+            ForumCategory("cat_christianity", "Christianisme & Évangile", "Théologie biblique, prière, écriture sainte et foi chrétienne", "Cross", "christian", "#3B82F6", 24, 142, false),
+            ForumCategory("cat_islam", "Islam & Spiritualité", "Tafsir, Sounnah, spiritualité soufie et éthique islamique", "Mosque", "islam", "#10B981", 18, 98, false),
+            ForumCategory("cat_buddhism", "Bouddhisme & Méditation", "Dharma, méditation Vipassana, philosophie zen et pleine conscience", "SelfImprovement", "buddhism", "#F59E0B", 15, 76, false),
+            ForumCategory("cat_judaism", "Judaïsme & Sagesse", "Torah, Talmud, éthique prophétique et pensée juive", "MenuBook", "judaism", "#6366F1", 12, 64, false),
+            ForumCategory("cat_hinduism", "Hindouisme & Védanta", "Upanishads, Bhagavad-Gita et philosophie védique", "AutoAwesome", "hinduism", "#EC4899", 10, 52, false),
+            ForumCategory("cat_prayer", "Prière & Contemplation", "Demandes de prières, témoignages et soutien spirituel", "Favorite", null, "#EF4444", 32, 210, true),
+            ForumCategory("cat_ethics", "Éthique, Société & Jeunesse", "Sujets contemporains, éthique sociale et vivre sa foi", "Public", null, "#14B8A6", 21, 115, true)
+        )
+    )
+    val forumCategories = _forumCategories.asStateFlow()
+
+    private val _forumThreads = MutableStateFlow<List<ForumThread>>(
+        listOf(
+            ForumThread(
+                id = "thread_1",
+                categoryId = "cat_interfaith",
+                categoryTitle = "Dialogue & Œcuménisme",
+                authorName = "Équipe Modération",
+                authorRole = "Modérateur",
+                title = "Charte d'Éthique & Respect du Forum Sentiers",
+                content = "Bienvenue sur les forums Sentiers. Cet espace est dédié à l'écoute fraternelle et au dialogue constructif entre toutes les sensibilités spirituelles. Le prosélytisme agressif et le dénigrement sont strictement interdits.",
+                timestamp = System.currentTimeMillis() - 86400000 * 3,
+                upvotes = 94,
+                downvotes = 1,
+                repliesCount = 6,
+                viewsCount = 1420,
+                isPinned = true,
+                tags = listOf("Charte", "Règles", "Modération")
+            ),
+            ForumThread(
+                id = "thread_2",
+                categoryId = "cat_interfaith",
+                categoryTitle = "Dialogue & Œcuménisme",
+                authorName = "Sœur Marie",
+                authorRole = "Érudit",
+                title = "Le sens de la souffrance et la compassion dans nos traditions",
+                content = "Comment vos écritures et enseignements abordent-ils le mystère de l'épreuve ? Dans le christianisme, la souffrance trouve son sens dans l'amour du Christ et l'espérance de la Résurrection. J'aimerais découvrir les perspectives bouddhistes et islamiques.",
+                timestamp = System.currentTimeMillis() - 3600000 * 5,
+                upvotes = 42,
+                downvotes = 1,
+                repliesCount = 3,
+                viewsCount = 580,
+                tags = listOf("Théologie", "Compassion", "Épreuves")
+            ),
+            ForumThread(
+                id = "thread_3",
+                categoryId = "cat_prayer",
+                categoryTitle = "Prière & Contemplation",
+                authorName = "Maître Tenzin",
+                authorRole = "Guide Spirituel",
+                title = "La prière du cœur et le silence contemplatif quotidien",
+                content = "Le silence est le berceau de la paix divine. Quelles sont vos disciplines pour cultiver un espace de recueillement intérieur dans la journée ?",
+                timestamp = System.currentTimeMillis() - 3600000 * 12,
+                upvotes = 38,
+                downvotes = 0,
+                repliesCount = 2,
+                viewsCount = 410,
+                tags = listOf("Prière", "Méditation", "Silence")
+            ),
+            ForumThread(
+                id = "thread_4",
+                categoryId = "cat_islam",
+                categoryTitle = "Islam & Spiritualité",
+                authorName = "Imam Ousmane",
+                authorRole = "Modérateur",
+                title = "Al-Rahman (Le Tout Miséricordieux) et l'éthique du voisin",
+                content = "La miséricorde divine nous enjoint à faire preuve de bonté et de patience envers chacun. Comment concrétiser cette miséricorde au quotidien ?",
+                timestamp = System.currentTimeMillis() - 3600000 * 18,
+                upvotes = 31,
+                downvotes = 2,
+                repliesCount = 2,
+                viewsCount = 320,
+                tags = listOf("Coran", "Miséricorde", "Éthique")
+            ),
+            ForumThread(
+                id = "thread_5",
+                categoryId = "cat_ethics",
+                categoryTitle = "Éthique, Société & Jeunesse",
+                authorName = "Gabriel M.",
+                authorRole = "Membre",
+                title = "Vivre sa foi à l'ère des réseaux sociaux et de la vitesse",
+                content = "Comment concilier une quête spirituelle authentique avec les sollicitations permanentes du monde numérique ?",
+                timestamp = System.currentTimeMillis() - 3600000 * 24,
+                upvotes = 27,
+                downvotes = 1,
+                repliesCount = 3,
+                viewsCount = 290,
+                tags = listOf("Jeunesse", "Technologie", "Discipline")
+            )
+        )
+    )
+    val forumThreads = _forumThreads.asStateFlow()
+
+    private val _forumReplies = MutableStateFlow<Map<String, List<ForumReply>>>(
+        mapOf(
+            "thread_2" to listOf(
+                ForumReply("r2_1", "thread_2", null, "u2", "Maître Tenzin", null, "Guide Spirituel", "Dans le Bouddhisme, la souffrance (Dukkha) naît de l'attachement. La compassion active (Karuna) consiste à soulager la souffrance de tous les êtres sans distinction.", System.currentTimeMillis() - 3600000 * 4, 19, 0),
+                ForumReply("r2_2", "thread_2", null, "u3", "Imam Ousmane", null, "Modérateur", "En Islam, l'épreuve est perçue comme un moyen d'élévation et un rappel de notre dépendance envers le Créateur. 'À côté de la difficulté, il y a la facilité'.", System.currentTimeMillis() - 3600000 * 3, 16, 1),
+                ForumReply("r2_3", "thread_2", null, "u4", "David Goldstein", null, "Membre", "Le Livre de Job illustre la grandeur de la foi qui persists malgré l'incompréhension devant l'épreuve.", System.currentTimeMillis() - 3600000 * 2, 11, 0)
+            ),
+            "thread_3" to listOf(
+                ForumReply("r3_1", "thread_3", null, "u5", "Frère Jean", null, "Membre", "La répétition de la Prière de Jésus au rythme du souffle me permet de rester uni à Dieu pendant mon travail.", System.currentTimeMillis() - 3600000 * 10, 15, 0),
+                ForumReply("r3_2", "thread_3", null, "u6", "Amina K.", null, "Membre", "Le Dhikr (souvenir de Dieu) matin et soir procure un apaisement profond au cœur.", System.currentTimeMillis() - 3600000 * 8, 12, 0)
+            )
+        )
+    )
+    val forumReplies = _forumReplies.asStateFlow()
+
+    fun createForumThread(categoryId: String, title: String, content: String, tags: List<String> = emptyList(), traditionId: String? = null) {
+        val user = _currentUser.value
+        val category = _forumCategories.value.find { it.id == categoryId }
+        val newThread = ForumThread(
+            id = "thread_${System.currentTimeMillis()}",
+            categoryId = categoryId,
+            categoryTitle = category?.title ?: "Général",
+            traditionId = traditionId ?: category?.traditionId,
+            authorId = user?.id ?: "u1",
+            authorName = user?.name ?: "Utilisateur Démo",
+            authorAvatar = user?.avatarUrl,
+            authorRole = if (_isModeratorMode.value) "Modérateur" else "Membre",
+            title = title,
+            content = content,
+            timestamp = System.currentTimeMillis(),
+            upvotes = 1,
+            downvotes = 0,
+            userVote = 1,
+            repliesCount = 0,
+            viewsCount = 1,
+            tags = tags
+        )
+
+        _forumThreads.value = listOf(newThread) + _forumThreads.value
+        _forumCategories.value = _forumCategories.value.map { cat ->
+            if (cat.id == categoryId) cat.copy(threadsCount = cat.threadsCount + 1, postsCount = cat.postsCount + 1)
+            else cat
+        }
+    }
+
+    fun replyToForumThread(threadId: String, content: String, parentId: String? = null) {
+        val user = _currentUser.value
+        val newReply = ForumReply(
+            id = "reply_${System.currentTimeMillis()}",
+            threadId = threadId,
+            parentId = parentId,
+            authorId = user?.id ?: "u1",
+            authorName = user?.name ?: "Utilisateur Démo",
+            authorAvatar = user?.avatarUrl,
+            authorRole = if (_isModeratorMode.value) "Modérateur" else "Membre",
+            content = content,
+            timestamp = System.currentTimeMillis(),
+            upvotes = 1,
+            userVote = 1
+        )
+
+        val currentMap = _forumReplies.value.toMutableMap()
+        val list = (currentMap[threadId] ?: emptyList()) + newReply
+        currentMap[threadId] = list
+        _forumReplies.value = currentMap
+
+        _forumThreads.value = _forumThreads.value.map { thread ->
+            if (thread.id == threadId) thread.copy(repliesCount = thread.repliesCount + 1)
+            else thread
+        }
+    }
+
+    fun voteThread(threadId: String, isUpvote: Boolean) {
+        _forumThreads.value = _forumThreads.value.map { thread ->
+            if (thread.id == threadId) {
+                val targetVote = if (isUpvote) 1 else -1
+                val newVote = if (thread.userVote == targetVote) 0 else targetVote
+                var newUpvotes = thread.upvotes
+                var newDownvotes = thread.downvotes
+
+                if (thread.userVote == 1) newUpvotes -= 1
+                if (thread.userVote == -1) newDownvotes -= 1
+
+                if (newVote == 1) newUpvotes += 1
+                if (newVote == -1) newDownvotes += 1
+
+                thread.copy(
+                    upvotes = newUpvotes.coerceAtLeast(0),
+                    downvotes = newDownvotes.coerceAtLeast(0),
+                    userVote = newVote
+                )
+            } else thread
+        }
+    }
+
+    fun voteReply(threadId: String, replyId: String, isUpvote: Boolean) {
+        val currentMap = _forumReplies.value.toMutableMap()
+        val list = currentMap[threadId] ?: return
+        val updatedList = list.map { reply ->
+            if (reply.id == replyId) {
+                val targetVote = if (isUpvote) 1 else -1
+                val newVote = if (reply.userVote == targetVote) 0 else targetVote
+                var newUpvotes = reply.upvotes
+                var newDownvotes = reply.downvotes
+
+                if (reply.userVote == 1) newUpvotes -= 1
+                if (reply.userVote == -1) newDownvotes -= 1
+
+                if (newVote == 1) newUpvotes += 1
+                if (newVote == -1) newDownvotes += 1
+
+                reply.copy(
+                    upvotes = newUpvotes.coerceAtLeast(0),
+                    downvotes = newDownvotes.coerceAtLeast(0),
+                    userVote = newVote
+                )
+            } else reply
+        }
+        currentMap[threadId] = updatedList
+        _forumReplies.value = currentMap
+    }
+
+    fun reportThread(threadId: String, reason: String) {
+        _forumThreads.value = _forumThreads.value.map { thread ->
+            if (thread.id == threadId) {
+                val newReportCount = thread.reportCount + 1
+                thread.copy(
+                    reportCount = newReportCount,
+                    reportReason = reason,
+                    isBlocked = thread.isBlocked || newReportCount >= 3
+                )
+            } else thread
+        }
+    }
+
+    fun reportReply(threadId: String, replyId: String, reason: String) {
+        val currentMap = _forumReplies.value.toMutableMap()
+        val list = currentMap[threadId] ?: return
+        val updatedList = list.map { reply ->
+            if (reply.id == replyId) {
+                val newReportCount = reply.reportCount + 1
+                reply.copy(
+                    reportCount = newReportCount,
+                    reportReason = reason,
+                    isBlocked = reply.isBlocked || newReportCount >= 3
+                )
+            } else reply
+        }
+        currentMap[threadId] = updatedList
+        _forumReplies.value = currentMap
+    }
+
+    fun pinThread(threadId: String) {
+        _forumThreads.value = _forumThreads.value.map { thread ->
+            if (thread.id == threadId) thread.copy(isPinned = !thread.isPinned)
+            else thread
+        }
+    }
+
+    fun lockThread(threadId: String) {
+        _forumThreads.value = _forumThreads.value.map { thread ->
+            if (thread.id == threadId) thread.copy(isLocked = !thread.isLocked)
+            else thread
+        }
+    }
+
+    fun deleteThread(threadId: String) {
+        _forumThreads.value = _forumThreads.value.filter { it.id != threadId }
+    }
+
+    fun deleteReply(threadId: String, replyId: String) {
+        val currentMap = _forumReplies.value.toMutableMap()
+        val list = currentMap[threadId] ?: return
+        currentMap[threadId] = list.filter { it.id != replyId }
+        _forumReplies.value = currentMap
+
+        _forumThreads.value = _forumThreads.value.map { thread ->
+            if (thread.id == threadId) thread.copy(repliesCount = (thread.repliesCount - 1).coerceAtLeast(0))
+            else thread
+        }
+    }
+
+    fun dismissThreadReport(threadId: String) {
+        _forumThreads.value = _forumThreads.value.map { thread ->
+            if (thread.id == threadId) thread.copy(reportCount = 0, reportReason = null, isBlocked = false)
+            else thread
+        }
+    }
+
+    fun dismissReplyReport(threadId: String, replyId: String) {
+        val currentMap = _forumReplies.value.toMutableMap()
+        val list = currentMap[threadId] ?: return
+        val updatedList = list.map { reply ->
+            if (reply.id == replyId) reply.copy(reportCount = 0, reportReason = null, isBlocked = false)
+            else reply
+        }
+        currentMap[threadId] = updatedList
+        _forumReplies.value = currentMap
     }
 
     private val _isPremiumTrialActive = MutableStateFlow(true)
@@ -539,14 +880,23 @@ class MainViewModel(private val repository: SentiersRepository) : ViewModel() {
         viewModelScope.launch {
             // Automated context moderation for videos
             val isAppropriate = moderationService.checkVideoContext(video)
-            val moderatedVideo = if (!isAppropriate) {
+            var moderatedVideo = if (!isAppropriate) {
                 video.copy(isBlocked = true)
             } else {
                 video
             }
             
-            // We still save it (so it exists in the database/firestore), 
-            // but it's marked as blocked if out of context.
+            // Auto-generate textual transcript via Gemini API for accessibility & deep-content search
+            if (moderatedVideo.transcription.isNullOrBlank()) {
+                try {
+                    val transcript = transcriptionService.generateTranscription(moderatedVideo)
+                    moderatedVideo = moderatedVideo.copy(transcription = transcript)
+                } catch (e: Exception) {
+                    android.util.Log.e("MainViewModel", "Erreur lors de l'auto-transcription Gemini", e)
+                }
+            }
+
+            repository.insertVideos(listOf(moderatedVideo))
             com.example.data.firestore.FirestoreService().saveVideo(moderatedVideo)
             onComplete()
         }
@@ -658,6 +1008,43 @@ class MainViewModel(private val repository: SentiersRepository) : ViewModel() {
             )
             sampleComments.forEach {
                 repository.insertComment(it)
+            }
+
+            // Seed initial Studio Drafts
+            val sampleDrafts = listOf(
+                com.example.data.model.StudioDraft(
+                    id = "draft_sample_1",
+                    title = "Sermon : La Force de la Patience",
+                    description = "Réflexion guidée sur la paix spirituelle et l'endurance face aux épreuves.",
+                    type = "VIDEO",
+                    category = "Enseignement",
+                    duration = "03:45",
+                    tags = "#patience, #sagesse",
+                    lastModified = System.currentTimeMillis() - 3600000
+                ),
+                com.example.data.model.StudioDraft(
+                    id = "draft_sample_2",
+                    title = "Short : Louange & Gratitude Matinale",
+                    description = "Court verset et bénédiction pour débuter la journée.",
+                    type = "SHORT",
+                    category = "Prière",
+                    duration = "00:45",
+                    tags = "#short, #gratitude",
+                    lastModified = System.currentTimeMillis() - 86400000
+                ),
+                com.example.data.model.StudioDraft(
+                    id = "draft_sample_3",
+                    title = "Post : Invitation à la Veillée Fraternelle",
+                    description = "Chers membres, nous vous convions à un temps d'échange et de partage virtuel.",
+                    type = "POST",
+                    category = "Général",
+                    duration = "0:00",
+                    tags = "#veillée, #fraternité",
+                    lastModified = System.currentTimeMillis() - 172800000
+                )
+            )
+            sampleDrafts.forEach {
+                repository.saveStudioDraft(it)
             }
         }
     }

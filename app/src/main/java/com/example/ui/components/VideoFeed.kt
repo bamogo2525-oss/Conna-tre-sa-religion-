@@ -16,10 +16,15 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PlayCircleFilled
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VideocamOff
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -41,10 +46,17 @@ fun VideoFeed(
     videos: List<Video>,
     onVideoClick: (Video) -> Unit,
     modifier: Modifier = Modifier,
+    isLoading: Boolean = false,
     listState: LazyListState = rememberLazyListState(),
     headerContent: (@Composable () -> Unit)? = null
 ) {
-    if (videos.isEmpty()) {
+    if (isLoading) {
+        ShimmerVideoFeed(
+            modifier = modifier,
+            cardCount = 3,
+            showProgressBar = true
+        )
+    } else if (videos.isEmpty()) {
         VideoFeedEmptyState(modifier = modifier)
     } else {
         LazyColumn(
@@ -83,13 +95,19 @@ fun VideoFeed(
 fun VideoFeedCard(
     video: Video,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    watchProgress: Float = 0.35f
 ) {
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+
     Card(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp)
-            .clickable(onClick = onClick),
+            .clickable {
+                haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                onClick()
+            },
         colors = CardDefaults.cardColors(
             containerColor = Color(0xFF161821)
         ),
@@ -142,7 +160,7 @@ fun VideoFeedCard(
                 Surface(
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
-                        .padding(10.dp),
+                        .padding(bottom = 12.dp, end = 10.dp),
                     color = Color.Black.copy(alpha = 0.8f),
                     shape = RoundedCornerShape(6.dp)
                 ) {
@@ -171,6 +189,24 @@ fun VideoFeedCard(
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
+                    }
+                }
+
+                // Indicateur de progression de visionnage stylisé avec le doré de Sentiers (#D4A24C)
+                if (watchProgress > 0f) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(4.dp)
+                            .align(Alignment.BottomCenter)
+                            .background(Color.Black.copy(alpha = 0.5f))
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(watchProgress.coerceIn(0f, 1f))
+                                .fillMaxHeight()
+                                .background(Color(0xFFD4A24C))
                         )
                     }
                 }
@@ -227,7 +263,7 @@ fun VideoFeedCard(
                         )
                     }
 
-                    // Vues
+                    // Vues et Bouton Partager
                     Row(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -244,6 +280,33 @@ fun VideoFeedCard(
                             style = MaterialTheme.typography.labelSmall,
                             fontSize = 11.sp
                         )
+
+                        Spacer(modifier = Modifier.width(12.dp))
+
+                        var showShareSheet by remember { mutableStateOf(false) }
+
+                        Surface(
+                            onClick = { showShareSheet = true },
+                            shape = CircleShape,
+                            color = Color(0xFFD4A24C).copy(alpha = 0.15f),
+                            modifier = Modifier.size(28.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Default.Share,
+                                    contentDescription = "Partager",
+                                    tint = Color(0xFFD4A24C),
+                                    modifier = Modifier.size(14.dp)
+                                )
+                            }
+                        }
+
+                        if (showShareSheet) {
+                            SocialShareSheet(
+                                video = video,
+                                onDismiss = { showShareSheet = false }
+                            )
+                        }
                     }
                 }
             }

@@ -28,6 +28,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
@@ -67,34 +68,56 @@ fun VerticalSpiritualVideoFeed(
     modifier: Modifier = Modifier,
     initialIndex: Int = 0,
     viewModel: MainViewModel? = null,
+    isLoading: Boolean = false,
     onNavigateToLive: (() -> Unit)? = null,
     onNavigateToCapture: (() -> Unit)? = null,
     onVideoClick: ((Video) -> Unit)? = null,
     onShareClick: ((Video) -> Unit)? = null
 ) {
-    if (videos.isEmpty()) {
-        Box(
-            modifier = modifier
-                .fillMaxSize()
-                .background(Color.Black),
-            contentAlignment = Alignment.Center
-        ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
-                Spacer(modifier = Modifier.height(16.dp))
-                Text(
-                    text = "Chargement des vidéos spirituelles...",
-                    color = Color.White,
-                    fontSize = 14.sp
-                )
-            }
-        }
+    if (isLoading || videos.isEmpty()) {
+        ShimmerVerticalSpiritualVideoFeed(
+            modifier = modifier,
+            loadingText = "Chargement des vidéos spirituelles depuis la base de données..."
+        )
         return
     }
 
+    var selectedTab by remember { mutableIntStateOf(1) } // 0: Abonnements, 1: Pour vous
+    var selectedCategoryFilter by remember { mutableStateOf("Toutes") }
+    var searchQuery by remember { mutableStateOf("") }
+    var isSearchExpanded by remember { mutableStateOf(false) }
+
+    val categories = listOf("Toutes", "Méditation", "Prières", "Enseignements", "Sagesse", "Témoignages")
+
+    // Filter videos by category and search query in real time
+    val filteredVideos = remember(videos, selectedCategoryFilter, searchQuery) {
+        videos.filter { video ->
+            val matchesCategory = when (selectedCategoryFilter) {
+                "Toutes" -> true
+                "Méditation" -> video.title.contains("Méditation", ignoreCase = true) || video.category.contains("Méditation", ignoreCase = true)
+                "Prières" -> video.title.contains("Prière", ignoreCase = true) || video.category.contains("Prière", ignoreCase = true)
+                "Enseignements" -> video.title.contains("Enseignement", ignoreCase = true) || video.category.contains("Enseignement", ignoreCase = true)
+                "Sagesse" -> video.title.contains("Sagesse", ignoreCase = true) || video.category.contains("Sagesse", ignoreCase = true)
+                "Témoignages" -> video.title.contains("Témoignage", ignoreCase = true) || video.category.contains("Témoignage", ignoreCase = true)
+                else -> video.category.equals(selectedCategoryFilter, ignoreCase = true)
+            }
+            val matchesSearch = if (searchQuery.isBlank()) {
+                true
+            } else {
+                video.title.contains(searchQuery, ignoreCase = true) ||
+                video.author.contains(searchQuery, ignoreCase = true) ||
+                video.traditionId.contains(searchQuery, ignoreCase = true) ||
+                video.category.contains(searchQuery, ignoreCase = true)
+            }
+            matchesCategory && matchesSearch
+        }
+    }
+
+    val effectiveVideos = if (filteredVideos.isNotEmpty()) filteredVideos else videos
+
     val pagerState = rememberPagerState(
-        initialPage = initialIndex.coerceIn(0, videos.size - 1),
-        pageCount = { videos.size }
+        initialPage = initialIndex.coerceIn(0, (effectiveVideos.size - 1).coerceAtLeast(0)),
+        pageCount = { effectiveVideos.size }
     )
 
     val haptic = LocalHapticFeedback.current
@@ -102,46 +125,61 @@ fun VerticalSpiritualVideoFeed(
         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
     }
 
-    var selectedTab by remember { mutableIntStateOf(1) } // 0: Abonnements, 1: Pour vous
-    var selectedCategoryFilter by remember { mutableStateOf("Toutes") }
-
-    val categories = listOf("Toutes", "Méditation", "Prières", "Enseignements", "Sagesse", "Témoignages")
-
     val context = LocalContext.current
+    var shareSheetVideo by remember { mutableStateOf<Video?>(null) }
+
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(Color.Black)
             .testTag("vertical_spiritual_video_feed")
     ) {
-        // Flux vertical avec VerticalPager Media3 ExoPlayer
+        // Flux vertical avec VerticalPager Media3 ExoPlayer et transitions fluides
         VerticalPager(
             state = pagerState,
             modifier = Modifier.fillMaxSize()
         ) { page ->
             val isCurrentPage = pagerState.currentPage == page
-            SpiritualVideoPage(
-                video = videos[page],
-                isActive = isCurrentPage,
-                viewModel = viewModel,
-                onVideoClick = { onVideoClick?.invoke(videos[page]) },
-                onShareClick = { 
-                    if (onShareClick != null) {
-                        onShareClick.invoke(videos[page])
-                    } else {
-                        val sendIntent = android.content.Intent().apply {
-                            action = android.content.Intent.ACTION_SEND
-                            putExtra(android.content.Intent.EXTRA_TEXT, "Regardez cette vidéo spirituelle : ${videos[page].title} par ${videos[page].author}")
-                            type = "text/plain"
-                        }
-                        val shareIntent = android.content.Intent.createChooser(sendIntent, null)
-                        context.startActivity(shareIntent)
+            val currentVideo = effectiveVideos.getOrNull(page) ?: videos[0]
+
+            // Calcul du décalage de page pour les transitions fluides (Scale + Alpha)
+            val pageOffset = ((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction).let { kotlin.math.abs(it) }
+            val scale = 0.90f + (1f - 0.90f) * (1f - pageOffset.coerceIn(0f, 1f))
+            val alpha = 0.65f + (1f - 0.65f) * (1f - pageOffset.coerceIn(0f, 1f))
+
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                        this.alpha = alpha
                     }
-                }
+            ) {
+                SpiritualVideoPage(
+                    video = currentVideo,
+                    isActive = isCurrentPage,
+                    viewModel = viewModel,
+                    onVideoClick = { onVideoClick?.invoke(currentVideo) },
+                    onShareClick = { 
+                        if (onShareClick != null) {
+                            onShareClick.invoke(currentVideo)
+                        } else {
+                            shareSheetVideo = currentVideo
+                        }
+                    }
+                )
+            }
+        }
+
+        if (shareSheetVideo != null) {
+            SocialShareSheet(
+                video = shareSheetVideo!!,
+                onDismiss = { shareSheetVideo = null }
             )
         }
 
-        // Header Overlay Supérieur (Tabs & Filtres)
+        // Header Overlay Supérieur (Tabs & Filtres & Barre de recherche)
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -170,51 +208,130 @@ fun VerticalSpiritualVideoFeed(
                     )
                 }
 
-                // Onglets "Abonnements" et "Pour vous"
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    Text(
-                        text = "Abonnements",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = if (selectedTab == 0) Color.White else Color.White.copy(alpha = 0.6f),
-                        fontWeight = if (selectedTab == 0) FontWeight.Bold else FontWeight.Normal,
-                        modifier = Modifier
-                            .clickable { selectedTab = 0 }
-                            .padding(vertical = 4.dp)
-                    )
+                if (!isSearchExpanded) {
+                    // Onglets "Abonnements" et "Pour vous"
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        Text(
+                            text = "Abonnements",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = if (selectedTab == 0) Color.White else Color.White.copy(alpha = 0.6f),
+                            fontWeight = if (selectedTab == 0) FontWeight.Bold else FontWeight.Normal,
+                            modifier = Modifier
+                                .clickable { selectedTab = 0 }
+                                .padding(vertical = 4.dp)
+                        )
 
-                    Box(
-                        modifier = Modifier
-                            .size(4.dp)
-                            .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.5f))
-                    )
+                        Box(
+                            modifier = Modifier
+                                .size(4.dp)
+                                .clip(CircleShape)
+                                .background(Color.White.copy(alpha = 0.5f))
+                        )
 
-                    Text(
-                        text = "Pour vous",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = if (selectedTab == 1) Color.White else Color.White.copy(alpha = 0.6f),
-                        fontWeight = if (selectedTab == 1) FontWeight.Bold else FontWeight.Normal,
+                        Text(
+                            text = "Pour vous",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = if (selectedTab == 1) Color.White else Color.White.copy(alpha = 0.6f),
+                            fontWeight = if (selectedTab == 1) FontWeight.Bold else FontWeight.Normal,
+                            modifier = Modifier
+                                .clickable { selectedTab = 1 }
+                                .padding(vertical = 4.dp)
+                        )
+                    }
+                } else {
+                    // Champ de recherche en temps réel quand étendu
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = Color.Black.copy(alpha = 0.7f),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFD4A24C).copy(alpha = 0.5f)),
                         modifier = Modifier
-                            .clickable { selectedTab = 1 }
-                            .padding(vertical = 4.dp)
-                    )
+                            .weight(1f)
+                            .padding(horizontal = 8.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Search,
+                                contentDescription = null,
+                                tint = Color(0xFFD4A24C),
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            androidx.compose.foundation.text.BasicTextField(
+                                value = searchQuery,
+                                onValueChange = { searchQuery = it },
+                                singleLine = true,
+                                textStyle = androidx.compose.ui.text.TextStyle(
+                                    color = Color.White,
+                                    fontSize = 14.sp
+                                ),
+                                decorationBox = { innerTextField ->
+                                    if (searchQuery.isEmpty()) {
+                                        Text(
+                                            text = "Rechercher thèmes, traditions, auteurs...",
+                                            color = Color.White.copy(alpha = 0.6f),
+                                            fontSize = 13.sp
+                                        )
+                                    }
+                                    innerTextField()
+                                },
+                                modifier = Modifier.weight(1f)
+                            )
+                            if (searchQuery.isNotEmpty()) {
+                                IconButton(
+                                    onClick = { searchQuery = "" },
+                                    modifier = Modifier.size(24.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Close,
+                                        contentDescription = "Effacer",
+                                        tint = Color.White.copy(alpha = 0.7f),
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
 
-                // Bouton Caméra / Créer Short
-                IconButton(
-                    onClick = { onNavigateToCapture?.invoke() },
-                    modifier = Modifier
-                        .background(Color.Black.copy(alpha = 0.4f), CircleShape)
-                        .size(40.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.CameraAlt,
-                        contentDescription = "Créer un Short",
-                        tint = Color.White
-                    )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    // Bouton Bascule Recherche
+                    IconButton(
+                        onClick = {
+                            isSearchExpanded = !isSearchExpanded
+                            if (!isSearchExpanded) searchQuery = ""
+                        },
+                        modifier = Modifier
+                            .background(if (isSearchExpanded) Color(0xFFD4A24C) else Color.Black.copy(alpha = 0.4f), CircleShape)
+                            .size(40.dp)
+                    ) {
+                        Icon(
+                            imageVector = if (isSearchExpanded) Icons.Default.Close else Icons.Default.Search,
+                            contentDescription = "Rechercher",
+                            tint = if (isSearchExpanded) Color.Black else Color.White
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.width(6.dp))
+
+                    // Bouton Caméra / Créer Short
+                    IconButton(
+                        onClick = { onNavigateToCapture?.invoke() },
+                        modifier = Modifier
+                            .background(Color.Black.copy(alpha = 0.4f), CircleShape)
+                            .size(40.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.CameraAlt,
+                            contentDescription = "Créer un Short",
+                            tint = Color.White
+                        )
+                    }
                 }
             }
 
@@ -258,6 +375,7 @@ fun SpiritualVideoPage(
     onShareClick: () -> Unit
 ) {
     val context = LocalContext.current
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
 
     var isPlaying by remember { mutableStateOf(true) }
@@ -285,21 +403,29 @@ fun SpiritualVideoPage(
     var exoPlayer by remember { mutableStateOf<ExoPlayer?>(null) }
 
     val sampleStreamUrl = remember(video) {
-        if (video.videoUrl.isNotBlank()) video.videoUrl
-        else "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4"
+        if (video.videoUrl.isNotBlank() && !video.videoUrl.contains("commondatastorage.googleapis.com")) video.videoUrl
+        else "https://www.w3schools.com/html/mov_bbb.mp4"
     }
 
     // Gestion du cycle de vie ExoPlayer par vidéo active
     DisposableEffect(isActive, sampleStreamUrl) {
         if (isActive) {
-            val player = ExoPlayer.Builder(context).build().apply {
-                setMediaItem(MediaItem.fromUri(Uri.parse(sampleStreamUrl)))
-                repeatMode = Player.REPEAT_MODE_ONE
-                volume = if (isMuted) 0f else 1f
-                playbackParameters = androidx.media3.common.PlaybackParameters(playbackSpeed)
-                prepare()
-                playWhenReady = isPlaying
-            }
+            val httpDataSourceFactory = androidx.media3.datasource.DefaultHttpDataSource.Factory()
+                .setUserAgent("Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/115.0.0.0 Mobile Safari/537.36")
+                .setAllowCrossProtocolRedirects(true)
+            val mediaSourceFactory = androidx.media3.exoplayer.source.DefaultMediaSourceFactory(context)
+                .setDataSourceFactory(httpDataSourceFactory)
+
+            val player = ExoPlayer.Builder(context)
+                .setMediaSourceFactory(mediaSourceFactory)
+                .build().apply {
+                    setMediaItem(MediaItem.fromUri(Uri.parse(sampleStreamUrl)))
+                    repeatMode = Player.REPEAT_MODE_ONE
+                    volume = if (isMuted) 0f else 1f
+                    playbackParameters = androidx.media3.common.PlaybackParameters(playbackSpeed)
+                    prepare()
+                    playWhenReady = isPlaying
+                }
 
             // Écouteur de position
             val listener = object : Player.Listener {
@@ -307,6 +433,12 @@ fun SpiritualVideoPage(
                     if (playbackState == Player.STATE_READY) {
                         durationMs = player.duration.coerceAtLeast(0L)
                     }
+                }
+                override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                    val fallbackUrl = "https://www.w3schools.com/html/movie.mp4"
+                    player.setMediaItem(MediaItem.fromUri(Uri.parse(fallbackUrl)))
+                    player.prepare()
+                    player.playWhenReady = isPlaying
                 }
             }
             player.addListener(listener)
@@ -644,7 +776,10 @@ fun SpiritualVideoPage(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
-                    .clickable { onVideoClick() }
+                    .clickable { 
+                        haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                        onVideoClick() 
+                    }
                     .padding(bottom = 6.dp)
             )
 

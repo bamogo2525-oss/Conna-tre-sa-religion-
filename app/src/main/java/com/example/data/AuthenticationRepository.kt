@@ -18,6 +18,8 @@ interface AuthenticationRepository {
     suspend fun signOut()
     fun isUserLoggedIn(): Boolean
     
+    fun saveLocalSession(email: String?, displayName: String?, isGuest: Boolean = false)
+    fun isGuestSession(): Boolean
     fun getLocalUserEmail(): String?
     fun getLocalUserDisplayName(): String?
 }

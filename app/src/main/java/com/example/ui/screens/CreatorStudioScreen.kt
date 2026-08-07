@@ -26,6 +26,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavHostController
@@ -99,18 +100,35 @@ fun CreatorStudioScreen(
                 StudioQnaManagement(viewModel = viewModel, onNavigateToLive = onNavigateToLive)
             }
             composable("upload_video") {
-                StudioVideoUploadScreen(
+                UnifiedStudioCreationScreen(
                     viewModel = viewModel,
-                    onUploadComplete = { studioNavController.popBackStack() }
+                    initialMode = StudioCreationMode.VIDEO,
+                    onNavigateToLive = onNavigateToLive,
+                    onClose = { studioNavController.popBackStack() }
                 )
             }
             composable("record_video") {
-                StudioVideoRecorderScreen(
+                UnifiedStudioCreationScreen(
                     viewModel = viewModel,
-                    onNavigateToEditor = { videoUri, durationSec ->
-                        studioNavController.navigate("edit_video?uri=${java.net.URLEncoder.encode(videoUri, "UTF-8")}&dur=$durationSec")
-                    },
-                    onBack = { studioNavController.popBackStack() }
+                    initialMode = StudioCreationMode.SHORT,
+                    onNavigateToLive = onNavigateToLive,
+                    onClose = { studioNavController.popBackStack() }
+                )
+            }
+            composable("create_post") {
+                UnifiedStudioCreationScreen(
+                    viewModel = viewModel,
+                    initialMode = StudioCreationMode.POST,
+                    onNavigateToLive = onNavigateToLive,
+                    onClose = { studioNavController.popBackStack() }
+                )
+            }
+            composable("live_studio") {
+                UnifiedStudioCreationScreen(
+                    viewModel = viewModel,
+                    initialMode = StudioCreationMode.LIVE,
+                    onNavigateToLive = onNavigateToLive,
+                    onClose = { studioNavController.popBackStack() }
                 )
             }
             composable(
@@ -178,9 +196,10 @@ fun StudioTopNavigation(navController: NavHostController) {
 @Composable
 fun StudioContentManagement(viewModel: MainViewModel) {
     val videos by viewModel.latestVideos.collectAsState()
+    val drafts by viewModel.studioDrafts.collectAsState()
     val collections by viewModel.allCollections.collectAsState()
 
-    var selectedTab by remember { mutableIntStateOf(0) } // 0: Vidéos, 1: Dossiers & Collections
+    var selectedTab by remember { mutableIntStateOf(0) } // 0: Vidéos, 1: Brouillons, 2: Dossiers
     var showCreateDialog by remember { mutableStateOf(false) }
     var collectionToEdit by remember { mutableStateOf<VideoCollection?>(null) }
 
@@ -207,7 +226,7 @@ fun StudioContentManagement(viewModel: MainViewModel) {
                 fontWeight = FontWeight.Bold
             )
             
-            if (selectedTab == 1) {
+            if (selectedTab == 2) {
                 Button(
                     onClick = { showCreateDialog = true },
                     shape = RoundedCornerShape(12.dp),
@@ -222,7 +241,7 @@ fun StudioContentManagement(viewModel: MainViewModel) {
         
         Spacer(modifier = Modifier.height(16.dp))
 
-        // Tab selection between Videos and Collections
+        // Tab selection between Videos, Brouillons and Collections
         TabRow(
             selectedTabIndex = selectedTab,
             containerColor = Color.Transparent,
@@ -239,10 +258,11 @@ fun StudioContentManagement(viewModel: MainViewModel) {
                             modifier = Modifier.size(16.dp),
                             tint = if (selectedTab == 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        Spacer(modifier = Modifier.width(6.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
                         Text(
                             text = "Vidéos (${videos.size})",
                             fontWeight = if (selectedTab == 0) FontWeight.Bold else FontWeight.Normal,
+                            fontSize = 12.sp,
                             color = if (selectedTab == 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
@@ -254,16 +274,38 @@ fun StudioContentManagement(viewModel: MainViewModel) {
                 text = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
-                            imageVector = if (selectedTab == 1) Icons.Filled.Folder else Icons.Outlined.Folder,
+                            imageVector = if (selectedTab == 1) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
                             contentDescription = null,
                             modifier = Modifier.size(16.dp),
                             tint = if (selectedTab == 1) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        Spacer(modifier = Modifier.width(6.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = "Brouillons (${drafts.size})",
+                            fontWeight = if (selectedTab == 1) FontWeight.Bold else FontWeight.Normal,
+                            fontSize = 12.sp,
+                            color = if (selectedTab == 1) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            )
+            Tab(
+                selected = selectedTab == 2,
+                onClick = { selectedTab = 2 },
+                text = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = if (selectedTab == 2) Icons.Filled.Folder else Icons.Outlined.Folder,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                            tint = if (selectedTab == 2) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
                         Text(
                             text = "Dossiers (${collections.size})",
-                            fontWeight = if (selectedTab == 1) FontWeight.Bold else FontWeight.Normal,
-                            color = if (selectedTab == 1) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                            fontWeight = if (selectedTab == 2) FontWeight.Bold else FontWeight.Normal,
+                            fontSize = 12.sp,
+                            color = if (selectedTab == 2) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
@@ -272,71 +314,95 @@ fun StudioContentManagement(viewModel: MainViewModel) {
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        if (selectedTab == 0) {
-            if (videos.isEmpty()) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("Aucun contenu publié pour le moment.")
-                }
-            } else {
-                LazyColumn(
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.fillMaxSize()
-                ) {
-                    items(videos) { video ->
-                        StudioVideoItem(video = video, viewModel = viewModel)
+        when (selectedTab) {
+            0 -> {
+                if (videos.isEmpty()) {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text("Aucun contenu publié pour le moment.")
                     }
-                }
-            }
-        } else {
-            if (collections.isEmpty()) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
+                } else {
+                    LazyColumn(
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.fillMaxSize()
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.CreateNewFolder,
-                            contentDescription = null,
-                            modifier = Modifier.size(64.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
-                        )
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Text(
-                            text = "Aucun dossier créé",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = "Organisez vos vidéos par thèmes religieux ou sujets d'étude pour aider vos abonnés à s'y retrouver.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                            modifier = Modifier.padding(horizontal = 24.dp)
-                        )
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Button(
-                            onClick = { showCreateDialog = true },
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
-                            Text("Créer votre premier dossier")
+                        items(videos) { video ->
+                            StudioVideoItem(video = video, viewModel = viewModel)
                         }
                     }
                 }
-            } else {
-                LazyColumn(
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.fillMaxSize()
-                ) {
-                    items(collections) { collection ->
-                        VideoCollectionItem(
-                            collection = collection,
-                            viewModel = viewModel,
-                            onEdit = {
-                                collectionToEdit = collection
-                                showCreateDialog = true
+            }
+            1 -> {
+                if (drafts.isEmpty()) {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Icon(Icons.Outlined.BookmarkBorder, contentDescription = null, modifier = Modifier.size(48.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text("Aucun brouillon enregistré.", fontWeight = FontWeight.SemiBold)
+                            Text("Enregistrez votre progression lors de la création pour la retrouver ici.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                } else {
+                    LazyColumn(
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.fillMaxSize()
+                    ) {
+                        items(drafts, key = { it.id }) { draft ->
+                            StudioDraftCard(draft = draft, viewModel = viewModel)
+                        }
+                    }
+                }
+            }
+            else -> {
+                if (collections.isEmpty()) {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.CreateNewFolder,
+                                contentDescription = null,
+                                modifier = Modifier.size(64.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                            )
+                            Spacer(modifier = Modifier.height(12.dp))
+                            Text(
+                                text = "Aucun dossier créé",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = "Organisez vos vidéos par thèmes religieux ou sujets d'étude pour aider vos abonnés à s'y retrouver.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                modifier = Modifier.padding(horizontal = 24.dp)
+                            )
+                            Spacer(modifier = Modifier.height(16.dp))
+                            Button(
+                                onClick = { showCreateDialog = true },
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Text("Créer votre premier dossier")
                             }
-                        )
+                        }
+                    }
+                } else {
+                    LazyColumn(
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.fillMaxSize()
+                    ) {
+                        items(collections) { collection ->
+                            VideoCollectionItem(
+                                collection = collection,
+                                viewModel = viewModel,
+                                onEdit = {
+                                    collectionToEdit = collection
+                                    showCreateDialog = true
+                                }
+                            )
+                        }
                     }
                 }
             }
@@ -809,6 +875,118 @@ fun ManageVideoCollectionsDialog(
             }
         }
     )
+}
+
+@Composable
+fun StudioDraftCard(
+    draft: com.example.data.model.StudioDraft,
+    viewModel: MainViewModel
+) {
+    var isPublishing by remember { mutableStateOf(false) }
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+    ) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                val (icon, badgeColor) = when (draft.type) {
+                    "SHORT" -> Icons.Default.Bolt to Color(0xFFFF9800)
+                    "POST" -> Icons.Default.ChatBubbleOutline to Color(0xFF2196F3)
+                    "LIVE" -> Icons.Default.LiveTv to Color(0xFFE91E63)
+                    else -> Icons.Default.Videocam to MaterialTheme.colorScheme.primary
+                }
+
+                Box(
+                    modifier = Modifier
+                        .size(42.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(badgeColor.copy(alpha = 0.15f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(icon, contentDescription = null, tint = badgeColor, modifier = Modifier.size(22.dp))
+                }
+
+                Spacer(modifier = Modifier.width(12.dp))
+
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = draft.title.ifBlank { "Brouillon sans titre" },
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = "Type : ${draft.type} • Thème : ${draft.category} ${if (draft.duration != "0:00") "• ${draft.duration}" else ""}",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                IconButton(
+                    onClick = { viewModel.deleteDraft(draft.id) }
+                ) {
+                    Icon(
+                        Icons.Default.DeleteOutline,
+                        contentDescription = "Supprimer",
+                        tint = MaterialTheme.colorScheme.error
+                    )
+                }
+            }
+
+            if (draft.description.isNotBlank()) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = draft.description,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Button(
+                    onClick = {
+                        isPublishing = true
+                        if (draft.type == "POST") {
+                            viewModel.createPost(draft.description.ifBlank { draft.title })
+                        } else {
+                            val vid = Video(
+                                id = "vid_${System.currentTimeMillis()}",
+                                title = draft.title,
+                                description = draft.description,
+                                author = "Créateur",
+                                duration = if (draft.duration != "0:00") draft.duration else "03:15",
+                                category = draft.category
+                            )
+                            viewModel.publishVideo(vid) {}
+                        }
+                        viewModel.deleteDraft(draft.id)
+                        isPublishing = false
+                    },
+                    shape = RoundedCornerShape(10.dp),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
+                ) {
+                    Icon(Icons.Default.Publish, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Publier maintenant", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+    }
 }
 
 @Composable

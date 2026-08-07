@@ -28,7 +28,8 @@ import com.example.ui.MainViewModel
 fun DialogueScreen(
     viewModel: MainViewModel,
     onBack: () -> Unit,
-    onNavigateToChat: (String) -> Unit
+    onNavigateToChat: (String) -> Unit,
+    onNavigateToForum: () -> Unit = {}
 ) {
     val dialogues = listOf(
         DialogueItem("le sens de la souffrance", "Comment chaque tradition perçoit l'épreuve.", listOf("Christianisme", "Bouddhisme", "Islam")),
@@ -47,8 +48,8 @@ fun DialogueScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = { /* Search */ }) {
-                        Icon(Icons.Default.Search, contentDescription = "Rechercher")
+                    IconButton(onClick = onNavigateToForum) {
+                        Icon(Icons.Default.Forum, contentDescription = "Forums Communautaires", tint = Color(0xFFD4A24C))
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -68,6 +69,43 @@ fun DialogueScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            item {
+                // Banner to open Community Forums
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable { onNavigateToForum() },
+                    color = Color(0xFF1E88E5)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            Icons.Default.Forum,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(36.dp)
+                        )
+                        Spacer(modifier = Modifier.width(14.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                "Forums Communautaires Sentiers",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White
+                            )
+                            Text(
+                                "Participez aux débats, posez vos questions par tradition & évaluez les réponses.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Color.White.copy(alpha = 0.9f)
+                            )
+                        }
+                    }
+                }
+            }
+
             item {
                 DialogueBanner()
             }

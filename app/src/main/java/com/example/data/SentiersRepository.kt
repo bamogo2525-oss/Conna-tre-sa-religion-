@@ -11,6 +11,8 @@ import com.example.data.model.WatchHistory
 import com.example.data.model.OfflineVideo
 import com.example.data.model.FavoriteVideo
 import com.example.data.model.Comment
+import com.example.data.model.StudioDraft
+import com.example.data.model.SpiritualPracticeLog
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -83,5 +85,17 @@ interface SentiersRepository {
     suspend fun insertFavoriteVideo(favoriteVideo: FavoriteVideo)
     suspend fun deleteFavoriteVideo(videoId: String)
     suspend fun isFavoriteVideo(videoId: String): Boolean
+
+    // Studio Drafts
+    val studioDrafts: Flow<List<StudioDraft>>
+    suspend fun saveStudioDraft(draft: StudioDraft)
+    suspend fun deleteStudioDraft(draftId: String)
+
+    // Spiritual Practice Logs (Méditation & Lecture Spirituelle)
+    val allSpiritualPracticeLogs: Flow<List<SpiritualPracticeLog>>
+    fun getSpiritualPracticeLogsByDate(date: String): Flow<List<SpiritualPracticeLog>>
+    fun getTotalPracticeMinutesByDate(date: String): Flow<Int?>
+    suspend fun insertSpiritualPracticeLog(log: SpiritualPracticeLog)
+    suspend fun deleteSpiritualPracticeLog(logId: String)
 }
 

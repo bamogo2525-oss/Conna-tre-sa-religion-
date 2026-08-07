@@ -7,6 +7,7 @@ import com.example.data.messaging.MessagingRepository
 import com.example.data.AuthenticationRepository
 import com.example.ui.viewmodel.AuthViewModel
 import com.example.ui.viewmodel.MessagingViewModel
+import com.example.ui.viewmodel.SpiritualPracticeViewModel
 
 class ViewModelFactory(
     private val sentiersRepository: SentiersRepository,
@@ -27,7 +28,11 @@ class ViewModelFactory(
                 @Suppress("UNCHECKED_CAST")
                 AuthViewModel(authenticationRepository) as T
             }
-            else -> throw IllegalArgumentException("Unknown ViewModel class")
+            modelClass.isAssignableFrom(SpiritualPracticeViewModel::class.java) -> {
+                @Suppress("UNCHECKED_CAST")
+                SpiritualPracticeViewModel(sentiersRepository) as T
+            }
+            else -> throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
         }
     }
 }

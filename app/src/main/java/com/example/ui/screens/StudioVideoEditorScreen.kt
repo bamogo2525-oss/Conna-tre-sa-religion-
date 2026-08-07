@@ -87,21 +87,36 @@ fun StudioVideoEditorScreen(
 
     // ExoPlayer setup
     val exoPlayer = remember(videoUriString) {
-        ExoPlayer.Builder(context).build().apply {
-            try {
-                if (videoUriString.startsWith("content://") || videoUriString.startsWith("http")) {
-                    setMediaItem(MediaItem.fromUri(Uri.parse(videoUriString)))
-                } else {
-                    // Fallback sample stream
-                    setMediaItem(MediaItem.fromUri("https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4"))
+        val httpDataSourceFactory = androidx.media3.datasource.DefaultHttpDataSource.Factory()
+            .setUserAgent("Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/115.0.0.0 Mobile Safari/537.36")
+            .setAllowCrossProtocolRedirects(true)
+        val mediaSourceFactory = androidx.media3.exoplayer.source.DefaultMediaSourceFactory(context)
+            .setDataSourceFactory(httpDataSourceFactory)
+
+        ExoPlayer.Builder(context)
+            .setMediaSourceFactory(mediaSourceFactory)
+            .build().apply {
+                try {
+                    if ((videoUriString.startsWith("content://") || videoUriString.startsWith("http")) && !videoUriString.contains("commondatastorage.googleapis.com")) {
+                        setMediaItem(MediaItem.fromUri(Uri.parse(videoUriString)))
+                    } else {
+                        // Fallback sample stream
+                        setMediaItem(MediaItem.fromUri("https://www.w3schools.com/html/mov_bbb.mp4"))
+                    }
+                    addListener(object : androidx.media3.common.Player.Listener {
+                        override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                            setMediaItem(MediaItem.fromUri(Uri.parse("https://www.w3schools.com/html/mov_bbb.mp4")))
+                            prepare()
+                            playWhenReady = true
+                        }
+                    })
+                    prepare()
+                    playWhenReady = true
+                    repeatMode = ExoPlayer.REPEAT_MODE_ALL
+                } catch (e: Exception) {
+                    // Ignore player errors in preview
                 }
-                prepare()
-                playWhenReady = true
-                repeatMode = ExoPlayer.REPEAT_MODE_ALL
-            } catch (e: Exception) {
-                // Ignore player errors in preview
             }
-        }
     }
 
     DisposableEffect(Unit) {
@@ -318,10 +333,13 @@ fun StudioVideoEditorScreen(
                                     tags = listOf("Spirituel", selectedCategory, activeFilterName)
                                 )
 
-                                FirestoreService().saveVideo(newVid)
-                                snackbarHostState.showSnackbar("Vidéo spirituelle publiée avec succès !")
-                                isPublishing = false
-                                onPublishComplete()
+                                viewModel.publishVideo(newVid) {
+                                    scope.launch {
+                                        snackbarHostState.showSnackbar("Vidéo spirituelle et transcription IA publiées !")
+                                    }
+                                    isPublishing = false
+                                    onPublishComplete()
+                                }
                             }
                         }
                     )

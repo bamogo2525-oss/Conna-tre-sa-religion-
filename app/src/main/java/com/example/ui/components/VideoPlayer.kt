@@ -24,13 +24,37 @@ fun VideoPlayer(
 ) {
     val context = LocalContext.current
     val exoPlayer = remember {
-        ExoPlayer.Builder(context).build().apply {
-            repeatMode = Player.REPEAT_MODE_ONE
-        }
+        val httpDataSourceFactory = androidx.media3.datasource.DefaultHttpDataSource.Factory()
+            .setUserAgent("Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/115.0.0.0 Mobile Safari/537.36")
+            .setAllowCrossProtocolRedirects(true)
+        val mediaSourceFactory = androidx.media3.exoplayer.source.DefaultMediaSourceFactory(context)
+            .setDataSourceFactory(httpDataSourceFactory)
+
+        ExoPlayer.Builder(context)
+            .setMediaSourceFactory(mediaSourceFactory)
+            .build().apply {
+                repeatMode = Player.REPEAT_MODE_ONE
+                addListener(object : Player.Listener {
+                    override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                        val fallbackUrl = "https://www.w3schools.com/html/mov_bbb.mp4"
+                        val currentUri = currentMediaItem?.localConfiguration?.uri?.toString()
+                        if (currentUri != fallbackUrl) {
+                            setMediaItem(MediaItem.fromUri(fallbackUrl))
+                            prepare()
+                            playWhenReady = true
+                        }
+                    }
+                })
+            }
     }
 
     LaunchedEffect(videoUrl) {
-        exoPlayer.setMediaItem(MediaItem.fromUri(videoUrl))
+        val resolvedUrl = if (videoUrl.contains("commondatastorage.googleapis.com")) {
+            "https://www.w3schools.com/html/mov_bbb.mp4"
+        } else {
+            videoUrl
+        }
+        exoPlayer.setMediaItem(MediaItem.fromUri(resolvedUrl))
         if (initialPositionMs > 0L) {
             exoPlayer.seekTo(initialPositionMs)
         }

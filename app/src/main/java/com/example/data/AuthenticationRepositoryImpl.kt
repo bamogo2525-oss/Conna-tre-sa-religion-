@@ -46,13 +46,18 @@ class AuthenticationRepositoryImpl(
         }
     }
 
-    private fun persistLocalSession(email: String?, displayName: String?) {
+    override fun saveLocalSession(email: String?, displayName: String?, isGuest: Boolean) {
         prefs.edit().apply {
             putString("user_email", email)
             putString("user_display_name", displayName)
             putBoolean("is_logged_in", true)
+            putBoolean("is_guest", isGuest)
             apply()
         }
+    }
+
+    private fun persistLocalSession(email: String?, displayName: String?) {
+        saveLocalSession(email, displayName, false)
     }
 
     private fun clearLocalSession() {
@@ -184,6 +189,7 @@ class AuthenticationRepositoryImpl(
         return locallyLoggedIn || (try { auth?.currentUser != null } catch (e: Exception) { false })
     }
 
+    override fun isGuestSession(): Boolean = prefs.getBoolean("is_guest", false)
     override fun getLocalUserEmail(): String? = prefs.getString("user_email", null)
     override fun getLocalUserDisplayName(): String? = prefs.getString("user_display_name", null)
 }

@@ -5,6 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.*
@@ -18,16 +19,21 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.border
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Forum
+import androidx.compose.material.icons.outlined.Forum
 import com.example.ui.theme.TaReligionTheme
 
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.VideoLibrary
+import androidx.compose.material.icons.filled.AddCircle
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.PlayArrow
-import androidx.compose.material.icons.outlined.VideoLibrary
+import androidx.compose.material.icons.outlined.AddCircleOutline
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.runtime.getValue
@@ -146,20 +152,20 @@ fun MainScreen(
             startDestination = "home",
             modifier = Modifier.padding(if (currentRoute?.startsWith("chat/") == true || currentRoute == "login") PaddingValues(0.dp) else innerPadding),
             enterTransition = { 
-                androidx.compose.animation.fadeIn(animationSpec = androidx.compose.animation.core.tween(300)) + 
-                androidx.compose.animation.slideInHorizontally(animationSpec = androidx.compose.animation.core.tween(300)) { it / 8 } 
+                androidx.compose.animation.fadeIn(animationSpec = androidx.compose.animation.core.tween(350, easing = androidx.compose.animation.core.FastOutSlowInEasing)) + 
+                androidx.compose.animation.slideInHorizontally(animationSpec = androidx.compose.animation.core.tween(350, easing = androidx.compose.animation.core.FastOutSlowInEasing)) { it / 6 } 
             },
             exitTransition = { 
-                androidx.compose.animation.fadeOut(animationSpec = androidx.compose.animation.core.tween(300)) + 
-                androidx.compose.animation.slideOutHorizontally(animationSpec = androidx.compose.animation.core.tween(300)) { -it / 8 } 
+                androidx.compose.animation.fadeOut(animationSpec = androidx.compose.animation.core.tween(350, easing = androidx.compose.animation.core.FastOutSlowInEasing)) + 
+                androidx.compose.animation.slideOutHorizontally(animationSpec = androidx.compose.animation.core.tween(350, easing = androidx.compose.animation.core.FastOutSlowInEasing)) { -it / 6 } 
             },
             popEnterTransition = { 
-                androidx.compose.animation.fadeIn(animationSpec = androidx.compose.animation.core.tween(300)) + 
-                androidx.compose.animation.slideInHorizontally(animationSpec = androidx.compose.animation.core.tween(300)) { -it / 8 } 
+                androidx.compose.animation.fadeIn(animationSpec = androidx.compose.animation.core.tween(350, easing = androidx.compose.animation.core.FastOutSlowInEasing)) + 
+                androidx.compose.animation.slideInHorizontally(animationSpec = androidx.compose.animation.core.tween(350, easing = androidx.compose.animation.core.FastOutSlowInEasing)) { -it / 6 } 
             },
             popExitTransition = { 
-                androidx.compose.animation.fadeOut(animationSpec = androidx.compose.animation.core.tween(300)) + 
-                androidx.compose.animation.slideOutHorizontally(animationSpec = androidx.compose.animation.core.tween(300)) { it / 8 } 
+                androidx.compose.animation.fadeOut(animationSpec = androidx.compose.animation.core.tween(350, easing = androidx.compose.animation.core.FastOutSlowInEasing)) + 
+                androidx.compose.animation.slideOutHorizontally(animationSpec = androidx.compose.animation.core.tween(350, easing = androidx.compose.animation.core.FastOutSlowInEasing)) { it / 6 } 
             }
         ) {
             composable("onboarding") {
@@ -196,7 +202,8 @@ fun MainScreen(
                             navController.navigate("login")
                         }
                     },
-                    onNavigateToDialogue = { navController.navigate("dialogue") }
+                    onNavigateToDialogue = { navController.navigate("dialogue") },
+                    onNavigateToShorts = { navController.navigate("shorts") }
                 )
             }
             composable("shorts") {
@@ -286,11 +293,30 @@ fun MainScreen(
                 DialogueScreen(
                     viewModel = viewModel,
                     onBack = { navController.popBackStack() },
-                    onNavigateToChat = { id -> navController.navigate("chat/$id") }
+                    onNavigateToChat = { id -> navController.navigate("chat/$id") },
+                    onNavigateToForum = { navController.navigate("forum") }
+                )
+            }
+            composable("forum") {
+                ForumScreen(
+                    viewModel = viewModel,
+                    onBack = { navController.popBackStack() }
+                )
+            }
+            composable(
+                route = "forum/{threadId}",
+                arguments = listOf(navArgument("threadId") { type = NavType.StringType })
+            ) { backStackEntry ->
+                val threadId = backStackEntry.arguments?.getString("threadId")
+                ForumScreen(
+                    viewModel = viewModel,
+                    onBack = { navController.popBackStack() },
+                    initialThreadId = threadId
                 )
             }
             composable("settings") {
                 SettingsScreen(
+                    viewModel = viewModel,
                     onBack = { navController.popBackStack() }
                 )
             }
@@ -330,7 +356,28 @@ fun MainScreen(
             }
             composable(
                 route = "video/{videoId}",
-                arguments = listOf(navArgument("videoId") { type = NavType.StringType })
+                arguments = listOf(navArgument("videoId") { type = NavType.StringType }),
+                enterTransition = {
+                    androidx.compose.animation.slideInVertically(
+                        initialOffsetY = { it },
+                        animationSpec = androidx.compose.animation.core.tween(380, easing = androidx.compose.animation.core.FastOutSlowInEasing)
+                    ) + androidx.compose.animation.fadeIn(animationSpec = androidx.compose.animation.core.tween(380))
+                },
+                exitTransition = {
+                    androidx.compose.animation.slideOutVertically(
+                        targetOffsetY = { it },
+                        animationSpec = androidx.compose.animation.core.tween(380, easing = androidx.compose.animation.core.FastOutSlowInEasing)
+                    ) + androidx.compose.animation.fadeOut(animationSpec = androidx.compose.animation.core.tween(380))
+                },
+                popEnterTransition = {
+                    androidx.compose.animation.fadeIn(animationSpec = androidx.compose.animation.core.tween(300))
+                },
+                popExitTransition = {
+                    androidx.compose.animation.slideOutVertically(
+                        targetOffsetY = { it },
+                        animationSpec = androidx.compose.animation.core.tween(380, easing = androidx.compose.animation.core.FastOutSlowInEasing)
+                    ) + androidx.compose.animation.fadeOut(animationSpec = androidx.compose.animation.core.tween(380))
+                }
             ) { backStackEntry ->
                 val videoId = backStackEntry.arguments?.getString("videoId") ?: ""
                 VideoDetailScreen(
@@ -360,30 +407,48 @@ fun TaReligionNavigationBar(
         NavigationBarItem(
             selected = currentRoute == "home",
             onClick = { navController.navigate("home") { launchSingleTop = true } },
-            icon = { Icon(if (currentRoute == "home") Icons.Filled.Home else Icons.Outlined.Home, contentDescription = "Home") },
-            label = { Text("Accueil") }
+            icon = { Icon(if (currentRoute == "home") Icons.Filled.Home else Icons.Outlined.Home, contentDescription = "Accueil") },
+            label = { Text("Accueil", fontSize = 10.sp) }
         )
         NavigationBarItem(
-            selected = currentRoute == "shorts",
-            onClick = { navController.navigate("shorts") { launchSingleTop = true } },
-            icon = { Icon(if (currentRoute == "shorts") Icons.Filled.PlayArrow else Icons.Outlined.PlayArrow, contentDescription = "Shorts") },
-            label = { Text("Shorts") }
+            selected = currentRoute == "forum",
+            onClick = { navController.navigate("forum") { launchSingleTop = true } },
+            icon = { Icon(if (currentRoute == "forum") Icons.Filled.Forum else Icons.Outlined.Forum, contentDescription = "Forum") },
+            label = { Text("Forum", fontSize = 10.sp) }
         )
         NavigationBarItem(
-            selected = currentRoute == "messaging" || currentRoute == "login" && !isAuthenticated, // Visual feedback if login is needed
+            selected = currentRoute == "studio",
+            onClick = { 
+                navController.navigate("studio") { launchSingleTop = true } 
+            },
+            icon = { 
+                Icon(
+                    imageVector = Icons.Default.Add, 
+                    contentDescription = "Studio",
+                    modifier = androidx.compose.ui.Modifier
+                        .size(36.dp)
+                        .border(1.dp, MaterialTheme.colorScheme.onSurface, androidx.compose.foundation.shape.CircleShape)
+                        .padding(4.dp)
+                ) 
+            },
+            label = null,
+            alwaysShowLabel = false
+        )
+        NavigationBarItem(
+            selected = currentRoute == "messaging" || currentRoute == "login" && !isAuthenticated,
             onClick = { 
                 navController.navigate("messaging") { launchSingleTop = true } 
             },
             icon = { Icon(if (currentRoute == "messaging") Icons.Filled.ChatBubble else Icons.Outlined.ChatBubble, contentDescription = "Messages") },
-            label = { Text("Messages") }
+            label = { Text("Messages", fontSize = 10.sp) }
         )
         NavigationBarItem(
             selected = currentRoute == "profile",
             onClick = { 
                 navController.navigate("profile") { launchSingleTop = true } 
             },
-            icon = { Icon(if (currentRoute == "profile") Icons.Filled.Person else Icons.Outlined.Person, contentDescription = "Profile") },
-            label = { Text("Profil") }
+            icon = { Icon(if (currentRoute == "profile") Icons.Filled.Person else Icons.Outlined.Person, contentDescription = "Vous") },
+            label = { Text("Vous", fontSize = 10.sp) }
         )
     }
 }

@@ -12,6 +12,8 @@ import com.example.data.model.WatchHistory
 import com.example.data.model.OfflineVideo
 import com.example.data.model.FavoriteVideo
 import com.example.data.model.Comment
+import com.example.data.model.StudioDraft
+import com.example.data.model.SpiritualPracticeLog
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -91,4 +93,16 @@ class SentiersRepositoryImpl(
     override suspend fun insertFavoriteVideo(favoriteVideo: FavoriteVideo) = dao.insertFavoriteVideo(favoriteVideo)
     override suspend fun deleteFavoriteVideo(videoId: String) = dao.deleteFavoriteVideo(videoId)
     override suspend fun isFavoriteVideo(videoId: String): Boolean = dao.isFavoriteVideo(videoId)
+
+    // Studio Drafts
+    override val studioDrafts: Flow<List<StudioDraft>> = dao.getAllStudioDrafts()
+    override suspend fun saveStudioDraft(draft: StudioDraft) = dao.insertStudioDraft(draft)
+    override suspend fun deleteStudioDraft(draftId: String) = dao.deleteStudioDraft(draftId)
+
+    // Spiritual Practice Logs (Méditation & Lecture Spirituelle)
+    override val allSpiritualPracticeLogs: Flow<List<SpiritualPracticeLog>> = dao.getAllSpiritualPracticeLogs()
+    override fun getSpiritualPracticeLogsByDate(date: String): Flow<List<SpiritualPracticeLog>> = dao.getSpiritualPracticeLogsByDate(date)
+    override fun getTotalPracticeMinutesByDate(date: String): Flow<Int?> = dao.getTotalPracticeMinutesByDate(date)
+    override suspend fun insertSpiritualPracticeLog(log: SpiritualPracticeLog) = dao.insertSpiritualPracticeLog(log)
+    override suspend fun deleteSpiritualPracticeLog(logId: String) = dao.deleteSpiritualPracticeLog(logId)
 }

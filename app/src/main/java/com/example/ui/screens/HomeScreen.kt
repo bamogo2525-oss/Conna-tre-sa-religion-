@@ -17,33 +17,23 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.MainViewModel
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
     viewModel: MainViewModel,
     onTraditionClick: (String) -> Unit,
     onVideoClick: (String) -> Unit,
     onAIGuideClick: () -> Unit,
-    onNavigateToDialogue: () -> Unit = {}
+    onNavigateToDialogue: () -> Unit = {},
+    onNavigateToShorts: () -> Unit = {}
 ) {
-    Scaffold(
-        topBar = {
-            SentiersHeader()
-        },
-        containerColor = Color(0xFF0F111A)
-    ) { innerPadding ->
-        Column(modifier = Modifier.padding(innerPadding)) {
-            ContinueWatchingCard()
-            
-            MainVideoFeedScreen(
-                viewModel = viewModel,
-                onVideoClick = onVideoClick,
-                onAIGuideClick = onAIGuideClick,
-                onNavigateToStudio = {},
-                onNavigateToDialogue = onNavigateToDialogue
-            )
-        }
-    }
+    MainVideoFeedScreen(
+        viewModel = viewModel,
+        onVideoClick = onVideoClick,
+        onAIGuideClick = onAIGuideClick,
+        onNavigateToStudio = {},
+        onNavigateToDialogue = onNavigateToDialogue,
+        onNavigateToShorts = onNavigateToShorts
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

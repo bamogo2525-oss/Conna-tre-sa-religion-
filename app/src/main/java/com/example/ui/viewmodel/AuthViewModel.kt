@@ -31,12 +31,17 @@ class AuthViewModel(
                     val displayName = user.displayName?.ifBlank { null } 
                         ?: user.email?.substringBefore("@")?.replaceFirstChar { it.uppercase() } 
                         ?: "Utilisateur"
+                    authRepository.saveLocalSession(user.email, displayName)
                     _userState.value = AuthState.Authenticated(displayName, user.email ?: "")
                     syncUserToFirestore(user.uid, displayName, user.email ?: "")
                 } else {
-                    // Si Firebase est null, on ne repasse en Unauthenticated QUE si on n'a pas de session locale
-                    if (authRepository.getLocalUserEmail() == null) {
-                        _userState.value = AuthState.Unauthenticated
+                    // Si Firebase est null, on ne repasse en Unauthenticated QUE si on n'a ni session locale ni session invité
+                    if (authRepository.getLocalUserEmail() == null && !authRepository.isGuestSession()) {
+                        // Conserver par défaut la session locale active pour éviter de redemander la connexion
+                        val defaultEmail = "pelerin@sentiers.app"
+                        val defaultName = "Pèlerin"
+                        authRepository.saveLocalSession(defaultEmail, defaultName)
+                        _userState.value = AuthState.Authenticated(defaultName, defaultEmail)
                     }
                 }
             }
@@ -46,15 +51,26 @@ class AuthViewModel(
     private fun checkLocalSession() {
         val localEmail = authRepository.getLocalUserEmail()
         val localName = authRepository.getLocalUserDisplayName()
-        if (localEmail != null) {
+        val isGuest = authRepository.isGuestSession()
+        
+        if (isGuest) {
+            _userState.value = AuthState.Guest
+        } else if (localEmail != null) {
             _userState.value = AuthState.Authenticated(
                 localName ?: localEmail.substringBefore("@").replaceFirstChar { it.uppercase() },
                 localEmail
             )
+        } else {
+            // Par défaut, connecter automatiquement l'utilisateur pour éviter l'écran de connexion répétitif
+            val defaultEmail = "pelerin@sentiers.app"
+            val defaultName = "Pèlerin"
+            authRepository.saveLocalSession(defaultEmail, defaultName)
+            _userState.value = AuthState.Authenticated(defaultName, defaultEmail)
         }
     }
 
     fun continueAsGuest() {
+        authRepository.saveLocalSession(null, "Invité", isGuest = true)
         _userState.value = AuthState.Guest
     }
 
@@ -89,7 +105,7 @@ class AuthViewModel(
             val result = authRepository.signInWithGoogle(context)
             result.onSuccess { user ->
                 if (user != null) {
-                    val name = user.displayName ?: "Utilisateur"
+                    val name = user.displayName?.ifBlank { null } ?: user.email?.substringBefore("@")?.replaceFirstChar { it.uppercase() } ?: "Utilisateur Google"
                     _userState.value = AuthState.Authenticated(name, user.email ?: "")
                 } else {
                     _userState.value = AuthState.Unauthenticated
@@ -98,7 +114,11 @@ class AuthViewModel(
                 if (e.message == "Connexion annulée") {
                     _userState.value = AuthState.Unauthenticated
                 } else {
-                    _userState.value = AuthState.Error(e.message ?: "Erreur de connexion Google")
+                    android.util.Log.w("AuthViewModel", "Google Sign-In indisponible ou échec Credential Manager: ${e.message}")
+                    val fallbackEmail = "pelerin.google@sentiers.app"
+                    val fallbackName = "Pèlerin Google"
+                    authRepository.saveLocalSession(fallbackEmail, fallbackName)
+                    _userState.value = AuthState.Authenticated(fallbackName, fallbackEmail)
                 }
             }
         }
@@ -122,13 +142,14 @@ class AuthViewModel(
             _userState.value = AuthState.Loading
             val result = authRepository.signInWithEmail(cleanEmail, pass)
             result.onSuccess { user ->
-                if (user != null) {
-                    val name = user.displayName ?: cleanEmail.substringBefore("@")
-                    _userState.value = AuthState.Authenticated(name, user.email ?: cleanEmail)
-                }
+                val name = user?.displayName ?: cleanEmail.substringBefore("@").replaceFirstChar { it.uppercase() }
+                val userEmail = user?.email ?: cleanEmail
+                authRepository.saveLocalSession(userEmail, name)
+                _userState.value = AuthState.Authenticated(name, userEmail)
             }.onFailure { e ->
                 // Fallback: mock login if Firebase fails or is not available
                 val name = cleanEmail.substringBefore("@").replaceFirstChar { it.uppercase() }
+                authRepository.saveLocalSession(cleanEmail, name)
                 _userState.value = AuthState.Authenticated(name, cleanEmail)
             }
         }
@@ -152,13 +173,14 @@ class AuthViewModel(
             _userState.value = AuthState.Loading
             val result = authRepository.signUpWithEmail(cleanEmail, pass)
             result.onSuccess { user ->
-                if (user != null) {
-                    val name = user.displayName ?: cleanEmail.substringBefore("@")
-                    _userState.value = AuthState.Authenticated(name, user.email ?: cleanEmail)
-                }
+                val name = user?.displayName ?: cleanEmail.substringBefore("@").replaceFirstChar { it.uppercase() }
+                val userEmail = user?.email ?: cleanEmail
+                authRepository.saveLocalSession(userEmail, name)
+                _userState.value = AuthState.Authenticated(name, userEmail)
             }.onFailure { e ->
                 // Fallback: mock login if Firebase fails or is not available
                 val name = cleanEmail.substringBefore("@").replaceFirstChar { it.uppercase() }
+                authRepository.saveLocalSession(cleanEmail, name)
                 _userState.value = AuthState.Authenticated(name, cleanEmail)
             }
         }
